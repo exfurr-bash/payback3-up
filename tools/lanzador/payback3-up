@@ -733,7 +733,9 @@ def rutas_recompilacion(version, sha):
     clang = shutil.which("clang++")
     if not clang:
         raise Fallo("Falta clang++. Instala clang para recompilar el juego.")
-    clang = os.path.abspath(clang)
+    # /bin y /usr/bin pueden ser la misma carpeta. Conserva el nombre
+    # clang++ para que el controlador seleccione el enlazador de C++.
+    clang = os.path.join(os.path.realpath(os.path.dirname(clang)), os.path.basename(clang))
     recomp = os.path.join(LIBEXEC, "recomp")
     runtime = os.path.join(LIB, "libpb3_rt.a")
     inc = Path(SHARE, "include")
@@ -748,7 +750,9 @@ def rutas_recompilacion(version, sha):
     compiladores = {clang}
     for opt in (OPT_NORMAL, OPT_HOT):
         opciones = [a.format(clang=clang, inc=inc, opt=opt) for a in ORDEN_C]
-        p = consultar_clang(opciones + ["-E", "-dD", "-v", "-x", "c++", "-"],
+        # El plan de -v forma parte de la clave. Fijar el color solo en la
+        # consulta evita que NO_COLOR cambie el plan entre terminal y escritorio.
+        p = consultar_clang(opciones + ["-fno-color-diagnostics", "-E", "-dD", "-v", "-x", "c++", "-"],
                             b"#include <recomp_rt.hpp>\n#include <cmath>\n#include <cstring>\n")
         preprocesado.append((hashlib.sha256(p.stdout).hexdigest(), hashlib.sha256(p.stderr).hexdigest()))
         compiladores.update(o[0] for o in ordenes_clang(p.stderr) if "-cc1" in o and os.path.isfile(o[0]))

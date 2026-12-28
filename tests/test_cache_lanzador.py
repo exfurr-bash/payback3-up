@@ -126,6 +126,23 @@ extern "C" int valor_enlazado() { return SUMANDO + valor_runtime(); }
                                          cwd=raiz, text=True)
         self.assertEqual(json.loads(estado.splitlines()[0])["fase"], "lista")
 
+        # Los terminales y la interfaz gráfica pueden diferir en NO_COLOR y
+        # resolver el mismo directorio de clang++ a través de otro enlace.
+        alias = raiz / "bin alternativo"
+        alias.symlink_to(Path(shutil.which("clang++")).parent.resolve(), target_is_directory=True)
+        with patch.dict(os.environ), patch.object(ui.control, "ejecutar") as ejecutar:
+            path = os.environ["PATH"]
+            for color, prefijo in ((None, ""), ("1", ""), (None, str(alias) + os.pathsep)):
+                with self.subTest(no_color=color, ruta=prefijo):
+                    if color is None:
+                        os.environ.pop("NO_COLOR", None)
+                    else:
+                        os.environ["NO_COLOR"] = color
+                    os.environ["PATH"] = prefijo + path
+                    self.assertEqual(motor["estado_instalacion"](), ("lista", version))
+                    self.assertEqual(motor["recompilar"](ui, version, str(juego)), lib1)
+            ejecutar.assert_not_called()
+
         anterior = runtime.stat()
         archivar(2)
         os.utime(runtime, ns=(anterior.st_atime_ns, anterior.st_mtime_ns))
