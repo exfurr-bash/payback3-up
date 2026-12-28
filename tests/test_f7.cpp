@@ -86,11 +86,14 @@ template <class T> T rd(uint64_t at) { return static_cast<T>(globals[at]); }
 template <class T> void wr(uint64_t at, T v) { globals[at] = v; }
 uint64_t player_object() { return actor; }
 constexpr uint64_t ammo_base = actor + g::oRocketAmmo - 2;
+constexpr uint64_t slot7_state = ammo_base + 12 * sizeof(int16_t);
+bool slot7_available = false;
 int bad_slot = 0;
 int ask(rt::Ctx*, uint64_t fn, uint64_t, uint64_t slot) {
     CHECK(fn == g::fnAmmo && slot >= 1 && slot <= 11);
     constexpr int index[] = {-1, 8, 0, 2, 3, 4, 1, 5, 6, 7, 9, 10};
     if ((int)slot == bad_slot) return -1;
+    if (slot == 7 && slot7_available) return 1;
     return rt::ld<int16_t>(ammo_base + 2 * index[slot]);
 }
 #include "f7.inc"
@@ -261,6 +264,7 @@ void options() {
 }
 void player() {
     constexpr auto hp = actor + g::oWeapon - 4;
+    rt::st<int32_t>(slot7_state, -1);
     rt::st<int16_t>(hp, 25);
     rt::st<int16_t>(actor + g::oF7MaxHP, 125);
     rt::st<int16_t>(actor + g::oWeaponDelay, -2);
@@ -305,6 +309,34 @@ void player() {
     f7_begin(nullptr, FOOT, actor);
     CHECK(before == rt::bytes && !f7s.ui.value(f7::ammo));
     bad_slot = 0;
+    // A normal slot still needs an exact count, even when the HUD says 1.
+    constexpr auto reserve7 = ammo_base + 5 * sizeof(int16_t);
+    rt::st<int16_t>(reserve7, 49);
+    slot7_available = true;
+    auto unchanged = rt::bytes;
+    f7_select(f7::arsenal, 1);
+    f7_begin(nullptr, FOOT, actor);
+    CHECK(rt::bytes == unchanged);
+    // With the alternate action active the HUD indicates availability.
+    // Check both commands and make sure the action itself stays intact.
+    rt::st<int32_t>(slot7_state, 0);
+    f7_select(f7::refill, 1);
+    f7_begin(nullptr, FOOT, actor);
+    CHECK(rt::ld<int16_t>(reserve7) == 50 && !rt::ld<int16_t>(ammo_base));
+    CHECK(rt::ld<int32_t>(slot7_state) == 0);
+    rt::st<int16_t>(reserve7, 0);
+    f7_select(f7::arsenal, 1);
+    f7_begin(nullptr, FOOT, actor);
+    CHECK(rt::ld<int16_t>(reserve7) == 50 && rt::ld<int16_t>(ammo_base) == 250);
+    rt::st<int16_t>(reserve7, 49);
+    f7_select(f7::ammo, 1);
+    f7_begin(nullptr, FOOT, actor);
+    CHECK(f7s.ui.value(f7::ammo) && rt::ld<int16_t>(reserve7) == 50);
+    f7_select(f7::ammo, 1);
+    slot7_available = false;
+    rt::st<int32_t>(slot7_state, -1);
+    rt::st<int16_t>(ammo_base, 0);
+    rt::st<int16_t>(ammo_base + 2, 1);
     f7_select(f7::ammo, 1);
     f7_begin(nullptr, FOOT, actor);
     CHECK(!rt::ld<int16_t>(ammo_base) && rt::ld<int16_t>(ammo_base + 2) == 100);

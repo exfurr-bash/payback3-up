@@ -226,17 +226,30 @@ void f7_graphics() {
     if (!f7::custom_graphics(f7s.ui)) f7s.original.reset();
 }
 
-// The weapon count array starts one signed short before the verified rocket
-// count. Require all eleven fnAmmo results to agree before touching any slot.
+// The reserves start one signed short before the verified rocket count.
+// The next aligned word selects the alternate action for slot 7. The HUD
+// reports availability (1) in that state, not the number held in reserve.
+// Only read the selector. Refills and recovery always use the actual counts.
+struct F7AmmoFields {
+    f7::Rounds reserves;
+    int32_t alternate;
+};
 bool f7_inventory(rt::Ctx* c, uint64_t obj, bool all, bool fill) {
     constexpr auto start = g::oRocketAmmo - sizeof(int16_t);
     static_assert(start == g::oWeapon + sizeof(int32_t));
     constexpr size_t n = std::size(f7::slots);
     const auto pl = rd<uint32_t>(g::kPlayer);
+    const bool alternate = rt::ld<int32_t>(obj + start + offsetof(F7AmmoFields, alternate)) != -1;
     f7::Rounds before{};
     for (size_t i = 0; i < n; i++) {
         before[i] = rt::ld<int16_t>(obj + start + i * sizeof(int16_t));
-        if (before[i] < 0 || (int32_t)ask(c, g::fnAmmo, pl, (uint64_t)f7::slots[i]) != before[i]) return false;
+        const int reported = (int32_t)ask(c, g::fnAmmo, pl, (uint64_t)f7::slots[i]);
+        const int expected = f7::slots[i] == 7 && alternate ? 1 : before[i];
+        if (before[i] < 0 || reported != expected) {
+            if (f7s.ui.value(f7::diagnostics))
+                std::fprintf(stderr, "[F7] slot=%d stored=%d reported=%d\n", f7::slots[i], int(before[i]), reported);
+            return false;
+        }
     }
     if (obj != player_object()) return false;
     auto next = before;
