@@ -1001,7 +1001,7 @@ def jugar(ui, version, juego, lib):
     registro = os.path.join(salida, "stderr.txt")
     ui.etapa("jugar", f"Abriendo Payback 3 UP con Payback 3 {version} (registro: {registro})")
     orden = [programa_juego(lib, "pb3_m4"), os.path.join(juego, "libpayback3.so"), os.path.join(LIB, "libbionic.so"),
-             os.path.join(juego, "assets"), salida, os.environ.get("PB3_SEGUNDOS", "100000000")]
+             os.environ.get("PB3_F7_ASSETS") or os.path.join(juego, "assets"), salida, os.environ.get("PB3_SEGUNDOS", "100000000")]
     with open(os.path.join(salida, "stdout.txt"), "w") as so, open(registro, "w") as se, ExitStack() as recursos:
         try:
             bloqueo = ui.control.bloqueo
@@ -1015,7 +1015,21 @@ def jugar(ui, version, juego, lib):
         for sig in (signal.SIGINT, signal.SIGTERM):
             anterior = signal.signal(sig, lambda recibido, _: p.send_signal(recibido))
             recursos.callback(signal.signal, sig, anterior)
-        r = p.wait()
+        if type(ui) is Interfaz and not ES_WINDOWS:
+            # Preserve the normal game log and mirror only F7 diagnostics to the CLI.
+            with open(registro, errors="replace") as log:
+                while True:
+                    try:
+                        r = p.wait(timeout=0.3)
+                    except subprocess.TimeoutExpired:
+                        r = None
+                    for line in log:
+                        if line.startswith("[F7] "):
+                            print(line.rstrip(), file=sys.stderr, flush=True)
+                    if r is not None:
+                        break
+        else:
+            r = p.wait()
     if r != 0:
         with open(registro, "rb") as f:
             f.seek(max(0, os.fstat(f.fileno()).st_size - 1200))

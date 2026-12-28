@@ -14,6 +14,8 @@
 // una línea por evento, "segundos evento argumentos", con el tiempo desde el primer frame o desde el
 // último "espera" cumplido. Formato en docs/GUION.md.
 #include <fcntl.h>
+#include <fstream>
+#include "f7.hpp"
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -40,6 +42,10 @@
 #include "rt_host.hpp"
 
 // Puntos de enganche en el código del juego ([enganches] de targets/<versión>.toml); los define recomp/all/table.cpp, en generated/<versión>/.
+extern bool (*hook_f7_sky)(rt::Ctx*), (*hook_f7_forecast)(rt::Ctx*), (*hook_f7_rain)(rt::Ctx*),
+    (*hook_f7_storm)(rt::Ctx*), (*hook_f7_storm_gate)(rt::Ctx*), (*hook_f7_storm_weather)(rt::Ctx*),
+    (*hook_f7_impact_a)(rt::Ctx*), (*hook_f7_impact_b)(rt::Ctx*), (*hook_f7_impact_c)(rt::Ctx*), (*hook_f7_impact_d)(rt::Ctx*),
+    (*hook_f7_explosion)(rt::Ctx*), (*hook_f7_shot_a)(rt::Ctx*), (*hook_f7_shot_b)(rt::Ctx*);
 extern bool (*hook_ctl_begin)(rt::Ctx*), (*hook_ctl_look)(rt::Ctx*), (*hook_ctl_camera)(rt::Ctx*), (*hook_ctl_walk)(rt::Ctx*),
     (*hook_ctl_end)(rt::Ctx*), (*hook_ctl_tap)(rt::Ctx*), (*hook_ctl_hold)(rt::Ctx*), (*hook_ctl_seat)(rt::Ctx*), (*hook_ctl_hud)(rt::Ctx*),
     (*hook_ctl_siren_a)(rt::Ctx*), (*hook_ctl_siren_b)(rt::Ctx*),
@@ -206,8 +212,9 @@ bool map_button(float x, float y);
 bool binding_prompt_touch(int down, float x, float y);
 bool photo_touch_allowed(int down);
 
+bool f7_event(const Ev& e);
 void apply(const Ev& e) {
-    if (!activity().handle) return;
+    if (!activity().handle || f7_event(e)) return;
     switch (e.type) {
         case Ev::TOUCH:
             if (photo_mode() && !photo_touch_allowed(e.down)) break;
@@ -456,6 +463,14 @@ bool bound(ControlContext context, bool key, const char* action, const std::stri
     const auto& v = g_cfg.bindings(context, key, action);
     return std::find(v.begin(), v.end(), name) != v.end();
 }
+bool f7_bound(const std::string& key) {
+    for (const auto& [name, keys] : g_cfg.controls[static_cast<int>(g_context)][0])
+        if (std::find(keys.begin(), keys.end(), key) != keys.end()) return true;
+    return false;
+}
+#include "f7.inc"
+#include "f7_hooks.inc"
+
 bool can_request_view() {
     return g_input_focused && !no_control() && !kb_visible() && !g_trade && !drop_panel();
 }
@@ -658,6 +673,7 @@ bool ctl_begin(rt::Ctx* c) {
     Controls n;
     g_mode = n.mode = game_mode();
     const uint64_t o = n.mode != NONE ? player_object() : 0;
+    f7_begin(c,n.mode,o);
     const auto context = o ? game_context(n.mode, o) : g_context;
     const bool changed_context = context != g_context;
     if (changed_context) {
@@ -698,10 +714,10 @@ bool ctl_begin(rt::Ctx* c) {
         if (n.mode == STICK && n.y == 0) n.y = -gas;
         n.up = value("subir") - value("bajar");
         n.fire = value("disparar") > 0.3f && !g_release.blocked;
-        const float s = 1.0f * g_cfg.mouse_speed, k = 2400 * dt;   // 1/16 de grado por punto del ratón; 150 grados/s
+        const float s = g_cfg.mouse_speed, k = 2400 * dt * f7::sticks[f7s.ui.value(f7::sensitivity)];   // 1/16 de grado por punto del ratón; 150 grados/s
         // El juego resta este giro: en sus unidades, positivo es a la izquierda y hacia arriba.
         n.yaw = -(g_mouse_x * s + (value("camara_derecha") - value("camara_izquierda")) * k);
-        n.pitch = -(g_mouse_y * s * (g_cfg.mouse_invert ? -1 : 1) + (value("camara_abajo") - value("camara_arriba")) * k);
+        n.pitch = -(g_mouse_y * s * (g_cfg.mouse_invert ? -1 : 1) + (value("camara_abajo") - value("camara_arriba")) * k * (f7s.ui.value(f7::invert) ? -1 : 1));
         const uint64_t type = rt::ld<uint64_t>(o + g::oType);
         bool aim = value("apuntar") > 0.3f;
         // A pie no se dispara con las manos ocupadas (FUN_0038a2b8); en vehículo se apunta si se puede sacar el arma.
@@ -750,6 +766,18 @@ bool ctl_look(rt::Ctx* c) {
             rt::st<uint32_t>(c->sp + g::kTouchReleaseSlot, 1);
         }
         g_release.aim_ticks = shot_aim && !g_c.released ? std::min(aim_delay, g_release.aim_ticks + ticks) : 0;
+    }
+    if (g_c.mode == DRIVE) {
+        std::lock_guard<std::recursive_mutex> lock(g_in_mu);
+        if (f7s.center && !g_c.aim) {
+            f7s.center = false;
+            f7s.center_until = SDL_GetTicks() + 1200;
+            moved = 0;
+            wr<uint8_t>(g::kLooking, 0);
+            wr<uint8_t>(g::kRecenter, 1);
+        } else if (f7s.ui.value(f7::keep_angle) && SDL_GetTicks() >= f7s.center_until) {
+            moved = SDL_GetTicks();
+        }
     }
     if (g_c.yaw != 0 || g_c.pitch != 0) moved = SDL_GetTicks();
     if (g_c.aim && !g_c.released) wr<int32_t>(g::kFireFinger, kNoFinger);
@@ -944,6 +972,7 @@ bool ctl_end(rt::Ctx* c) {
         wr<int32_t>(g::kPedal, (int32_t)(g_c.pedal * -256));
         wr<int32_t>(g::kSteer, (int32_t)steer);
     } else if (g_c.mode == FLY) wr<int32_t>(g::kLift, (int32_t)(g_c.up * -256));
+    f7_move(g_c.mode,o,g_c.pedal);
     uint32_t b = (uint32_t)c->x[0];
     if (g_c.released && (g_release.cancelled || g_weapon_steps || no_control())) b &= ~0x2000u;
     if (o && !g_c.foot_release) {
@@ -1043,6 +1072,10 @@ bool ctl_siren(rt::Ctx* c) {
 // DisplayControls acaba de calcular el brillo de los controles táctiles (stick, flechas, pedal, disparo, salto).
 bool ctl_hud(rt::Ctx* c) {
     wr<float>(g::kTouchGlow, 0);
+    {
+        std::lock_guard<std::recursive_mutex> lock(g_in_mu);
+        if (f7s.ui.open || SDL_GetTicks() < f7s.notice_until) { f7_draw(c); return false; }
+    }
     draw_help(c);
     draw_radio(c);
     return false;
@@ -1453,10 +1486,22 @@ void render_changed(bool configured, const char* reason) {
 void input_init(const Config& cfg, SDL_Window* win, const std::string& out) {
     set_save_pending([] { return rd<int32_t>(g::kSaving) > 0; });
     g_cfg = cfg;
+    f7_init();
     g_win = win;
     g_out = out;
     motion_methods();
     keyboard_methods();
+    hook_f7_sky = f7_sky;
+    hook_f7_forecast = f7_forecast;
+    hook_f7_rain = f7_rain;
+    hook_f7_storm = f7_storm;
+    hook_f7_storm_gate = f7_storm_gate;
+    hook_f7_storm_weather = f7_storm_weather;
+    hook_f7_impact_a = hook_f7_impact_d = [](rt::Ctx* c) { return f7_impact(c, true); };
+    hook_f7_impact_b = hook_f7_impact_c = [](rt::Ctx* c) { return f7_impact(c, false); };
+    hook_f7_explosion = f7_explosion;
+    hook_f7_shot_a = [](rt::Ctx* c) { return f7_shot(c, true); };
+    hook_f7_shot_b = [](rt::Ctx* c) { return f7_shot(c, false); };
     hook_ctl_begin = ctl_begin, hook_ctl_look = ctl_look, hook_ctl_camera = ctl_camera, hook_ctl_walk = ctl_walk;
     hook_view_foot = [](rt::Ctx* c) { return change_view(c, g::kViewFoot); };
     hook_view_seat = [](rt::Ctx* c) { return change_view(c, c->x[8] == rt::g_base + g::kViewVehicle ? g::kViewVehicle : g::kViewFoot); };
@@ -1592,6 +1637,9 @@ void input_focus(bool on, bool scripted) {
     std::lock_guard<std::recursive_mutex> l(g_in_mu);
     g_input_focused = on;
     if (on) return;
+    f7s.back_down = false;
+    f7s.command = f7::count;
+    if (f7s.ui.open) f7_close();
     sync_photo_mode();
     if (g_photo.active) clear_context_input();
     // Un gatillo retenido puede seguir enviando valores al recuperar el foco.

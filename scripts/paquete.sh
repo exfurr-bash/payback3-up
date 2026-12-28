@@ -19,7 +19,8 @@ for b in pb3_m4 pb3_cache pb3_config recomp; do pon 755 "$BUILD/$b" "usr/libexec
 # recompilado en el equipo del usuario (--whole-archive).
 mkdir -p "$R/usr/lib64/payback3-up"
 find "$BUILD/CMakeFiles/rt_pb3.dir" "$BUILD/CMakeFiles/guest_bionic.dir" -name '*.o' | sort > "$P/objetos.txt"
-llvm-ar rcsD "$R/usr/lib64/payback3-up/libpb3_rt.a" $(cat "$P/objetos.txt")
+mapfile -t objects < "$P/objetos.txt"
+llvm-ar rcsD "$R/usr/lib64/payback3-up/libpb3_rt.a" "${objects[@]}"
 llvm-strip -g "$R/usr/lib64/payback3-up/libpb3_rt.a"
 pon 644 "$BIONIC_SO" usr/lib64/payback3-up/libbionic.so    # AArch64: la imagen de datos de libbionic que carga el runtime
 pon 644 runtime/recomp_rt.hpp usr/share/payback3-up/include/recomp_rt.hpp

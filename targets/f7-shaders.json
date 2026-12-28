@@ -1,0 +1,11 @@
+{
+  "3.0.6": {
+    "sha256": "d16ca0b9dde47ede9445c23464c15f19c35a044242ede83189cc0ba4fb2f8074",
+    "modules": [
+      "IndirectPass_comp.spv",
+      "IndirectPass_comp_BaseFmt.spv",
+      "IndirectPass_comp_ShAtlas.spv",
+      "IndirectPass_comp_ShAtlas_BaseFmt.spv"
+    ]
+  }
+}

@@ -1,0 +1,374 @@
+// Exercise the same event and simulation handlers as the port, without SDL,
+// game code, a display or a save. The guest here is a checked byte buffer.
+#include "f7.hpp"
+#include "target.hpp"
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <map>
+#include <mutex>
+#include <optional>
+#include <set>
+#include <sstream>
+#include <utility>
+#include <vector>
+
+#define CHECK(x)                                                                                                                        \
+    do {                                                                                                                                \
+        if (!(x)) {                                                                                                                     \
+            std::fprintf(stderr, "line %d: %s\n", __LINE__, #x);                                                                        \
+            std::abort();                                                                                                               \
+        }                                                                                                                               \
+    } while (0)
+namespace host {
+namespace {
+constexpr uint64_t actor = 1;
+namespace rt {
+struct Ctx {
+    uint64_t x[31]{}, sp = 0;
+    float vr[32]{};
+};
+constexpr uint64_t g_base = 0;
+template <class T> T lane(float value, int) { return value; }
+template <class T> void set_scalar(float& value, T x) { value = x; }
+void call(Ctx*, uint64_t);
+std::array<unsigned char, 16384> bytes{};
+template <class T> T ld(uint64_t at) {
+    CHECK(at >= actor && at <= bytes.size() - sizeof(T));
+    T x;
+    std::memcpy(&x, &bytes[at], sizeof(T));
+    return x;
+}
+template <class T> void st(uint64_t at, T v) {
+    CHECK(at >= actor && at <= bytes.size() - sizeof(T));
+    std::memcpy(&bytes[at], &v, sizeof(T));
+}
+} // namespace rt
+enum Mode { NONE, FOOT, STICK, FLY, DRIVE };
+constexpr const char* kModeName[] = {"none", "foot", "stick", "air", "drive"};
+struct Ev {
+    enum Type { TOUCH, KEY, BACK, TEXT, AXIS, PAD, MOUSE } type;
+    int id, down;
+    float x, y;
+    std::string name;
+};
+std::recursive_mutex g_in_mu;
+std::set<std::string> g_wait_release;
+bool g_input_focused = true, g_trade = false, g_preview = false, paused = false, g_map = false;
+struct {
+    int dev = -1;
+} g_capture;
+struct {
+    std::string path;
+} g_cfg;
+struct {
+    bool active() const { return false; }
+} g_binding_prompt;
+bool no_control() { return paused; }
+bool f7_bound(const std::string&) { return false; }
+bool kb_visible() { return false; }
+bool drop_panel() { return false; }
+void clear_context_input() {}
+uint64_t clock_ms = 100;
+uint64_t SDL_GetTicks() { return clock_ms; }
+bool SDL_RenamePath(const char* src, const char* dst) { return !std::rename(src, dst); }
+std::vector<int> taps;
+void action_event(const Ev& e) {
+    CHECK(e.name == "back");
+    taps.push_back(e.down);
+}
+using HelpLines = std::vector<std::pair<std::string, std::string>>;
+HelpLines drawn;
+void draw_help_lines(rt::Ctx*, const HelpLines& lines, float) { drawn = lines; }
+std::map<uint64_t, int> globals;
+template <class T> T rd(uint64_t at) { return static_cast<T>(globals[at]); }
+template <class T> void wr(uint64_t at, T v) { globals[at] = v; }
+uint64_t player_object() { return actor; }
+constexpr uint64_t ammo_base = actor + g::oRocketAmmo - 2;
+int bad_slot = 0;
+int ask(rt::Ctx*, uint64_t fn, uint64_t, uint64_t slot) {
+    CHECK(fn == g::fnAmmo && slot >= 1 && slot <= 11);
+    constexpr int index[] = {-1, 8, 0, 2, 3, 4, 1, 5, 6, 7, 9, 10};
+    if ((int)slot == bad_slot) return -1;
+    return rt::ld<int16_t>(ammo_base + 2 * index[slot]);
+}
+#include "f7.inc"
+#include "f7_hooks.inc"
+
+bool allow_storm = false;
+void rt::call(Ctx* c, uint64_t address) {
+    if (address == g::fnF7Sky) {
+        CHECK(!f7_sky(c)); // wrapper re-entry must reach the engine
+        CHECK(rd<uint32_t>(g::kF7SkyClock) == 6 * f7::hour);
+        c->x[1] = sizeof(rt::bytes) / 2;
+        CHECK(f7_forecast(c));
+        f7_rain(c);
+    } else if (address == g::fnF7Forecast) {
+        CHECK(!f7_forecast(c));
+    } else {
+        CHECK(address == g::fnF7Storm && !f7_storm(c));
+        c->x[19] = actor;
+        CHECK(f7_storm_gate(c));
+        CHECK(rd<int>(g::kF7StormDelay) == 0);
+        f7_storm_weather(c);
+        CHECK(c->x[0] == 4);
+        if (allow_storm) wr<uint8_t>(g::kF7StormActive, 1);
+    }
+}
+
+void sky_and_damage() {
+    rt::Ctx context{};
+    f7_select(f7::reset, 1);
+    f7_begin(&context, FOOT, actor);
+    CHECK(!f7_sky(&context));
+    globals[g::kF7SkyClock] = 130;
+    f7s.ui.settings[f7::weather] = 4;
+    f7_select(f7::daylight, 1);
+    CHECK(f7_sky(&context));
+    CHECK(globals[g::kF7SkyClock] == 130 && context.vr[0] > .9f);
+    CHECK(rt::ld<float>(context.x[1]) == f7::forecasts[4][0]);
+    CHECK(!f7_forecast(&context));
+    f7_select(f7::event, 1);
+    f7_select(f7::start_event, 1);
+    CHECK(f7s.events.sample(f7s.ui, 0, clock_ms + 5000).preset == 2);
+    CHECK(f7s.events.sample(f7s.ui, 0, clock_ms + 85000).preset == 1);
+    CHECK(f7s.events.sample(f7s.ui, 0, clock_ms + 90000).preset == 4 && !f7s.events.active);
+    f7_select(f7::natural, 1);
+    CHECK(!f7_sky(&context));
+    globals[g::kF7StormDelay] = 77;
+    globals[g::kF7StormForecast] = 32;
+    f7_select(f7::tornado, 1);
+    CHECK(f7_storm(&context));
+    CHECK(globals[g::kF7StormDelay] == 77 && globals[g::kF7StormForecast] == 32);
+    allow_storm = true;
+    f7_select(f7::tornado, 1);
+    CHECK(f7_storm(&context) && !f7_storm(&context));
+    CHECK(globals[g::kF7StormActive] && globals[g::kF7StormForecast] == 32);
+    rt::st<int16_t>(actor + g::oF7HP, 100);
+    context.x[0] = actor;
+    CHECK(!f7_impact(&context, true));
+    f7_select(f7::protection, 1);
+    CHECK(f7_impact(&context, true) && !context.x[0]);
+    context.x[22] = actor;
+    context.vr[0] = 1;
+    f7_explosion(&context);
+    CHECK(!context.vr[0]);
+    constexpr uint64_t other = 4096, projectile = 8192, type = 12288;
+    context.x[22] = other;
+    context.vr[0] = 1;
+    f7_explosion(&context);
+    CHECK(context.vr[0] == 1);
+    context.x[20] = actor;
+    context.x[21] = 300;
+    f7_shot(&context, true);
+    CHECK(!context.x[21]);
+    f7_select(f7::lethal, 1);
+    context.x[20] = other;
+    context.x[27] = projectile;
+    context.x[21] = 300;
+    rt::st<int16_t>(other + g::oF7HP, 48);
+    rt::st<uint64_t>(other + g::oType, type);
+    rt::st<uint8_t>(type + g::tKind, g::kPerson);
+    rt::st<uint8_t>(projectile + g::oF7Owner, 2);
+    f7_shot(&context, true);
+    CHECK(context.x[21] == 300);
+    globals[g::kPlayer] = 2;
+    f7_shot(&context, true);
+    CHECK(context.x[21] == (48 << 8));
+    context.sp = type + 512;
+    context.x[19] = 300;
+    rt::st<uint64_t>(context.sp + g::oF7ShotStack, projectile);
+    f7_shot(&context, false);
+    CHECK(context.x[19] == (48 << 8));
+}
+
+void controls() {
+    auto event = [](Ev::Type t, const char* name, int down) { return f7_event({t, 0, down, 0, 0, name}); };
+    auto key = [&](const char* name) {
+        CHECK(event(Ev::KEY, name, 1));
+        CHECK(event(Ev::KEY, name, 0));
+    };
+    g_cfg.path = "/dev/null";
+    f7_init();
+    CHECK(!event(Ev::KEY, "F7", 1));
+    f7_begin(nullptr, FOOT, actor);
+    CHECK(event(Ev::PAD, "back", 1));
+    clock_ms += 499;
+    f7_begin(nullptr, FOOT, actor);
+    CHECK(event(Ev::PAD, "back", 0));
+    CHECK((taps == std::vector<int>{1, 0}) && !f7s.ui.open);
+    CHECK(event(Ev::PAD, "back", 1));
+    clock_ms += 500;
+    f7_begin(nullptr, FOOT, actor);
+    CHECK(event(Ev::PAD, "back", 0));
+    CHECK(taps.size() == 2 && f7s.ui.open);
+    key("Up");
+    CHECK(f7s.ui.row == f7::cooldown);
+    key("Down");
+    key("Right");
+    CHECK(f7s.ui.row == f7::repair);
+    CHECK(event(Ev::PAD, "dpdown", 1));
+    CHECK(event(Ev::PAD, "dpdown", 1)); // one step per press
+    CHECK(event(Ev::PAD, "dpdown", 0));
+    CHECK(f7s.ui.row == f7::engine);
+    key("Backspace");
+    CHECK(f7s.ui.value(f7::engine) == 3);
+    key("Return");
+    CHECK(!f7s.ui.value(f7::engine));
+    key("Left");
+    key("Left");
+    key("Down");
+    key("Return");
+    f7_draw(nullptr);
+    CHECK(drawn.at(0).second == "Preferencias");
+    key("Down");
+    key("Return");
+    CHECK(!f7s.ui.value(f7::language));
+    CHECK(event(Ev::PAD, "b", 1) && !f7s.ui.open);
+    CHECK(event(Ev::KEY, "F7", 1) && f7s.ui.open);
+    paused = true;
+    CHECK(!event(Ev::KEY, "F7", 1) && !f7s.ui.open);
+    paused = false;
+}
+void options() {
+    f7::State s, t;
+    std::stringstream io;
+    for (int i = 0; i < f7::count; i++)
+        s.change((f7::Option)i, -1);
+    s.change(f7::language, 1);
+    s.change(f7::speed, 1);
+    s.save(io);
+    CHECK(t.load(io) && t.settings == s.settings);
+    for (auto str : {"invalid", "F7-UP-1 0 0", "F7-UP-1 -1", "F7-UP-1 0 0 4"}) {
+        std::istringstream invalid(str);
+        CHECK(!t.load(invalid) && t.settings == s.settings);
+    }
+    constexpr uint64_t fields[] = {g::kGfxAuto,  g::kGfxScreen, g::kGfxShadows, g::kGfxReflect,
+                                   g::kGfxLamps, g::kGfxFog,    g::kGfxPath,    g::kGfxHdr};
+    for (auto at : fields)
+        globals[at] = 1;
+    const auto original = globals;
+    f7_select(f7::quality, -1);
+    f7_begin(nullptr, FOOT, actor);
+    CHECK(!globals[g::kGfxAuto] && globals[g::kGfxShadows] == 2 && !globals[g::kGfxPath]);
+    f7_select(f7::tracing, 1);
+    f7_begin(nullptr, FOOT, actor);
+    CHECK(globals[g::kGfxPath] == 1);
+    f7_select(f7::reset, 1);
+    f7_begin(nullptr, FOOT, actor);
+    CHECK(globals == original && !f7s.original);
+}
+void player() {
+    constexpr auto hp = actor + g::oWeapon - 4;
+    rt::st<int16_t>(hp, 25);
+    rt::st<int16_t>(actor + g::oWeaponDelay, -2);
+    const auto original = rt::bytes;
+    f7_begin(nullptr, FOOT, actor);
+    CHECK(original == rt::bytes);
+    f7_select(f7::heal, 1);
+    clock_ms += 1201;
+    f7_begin(nullptr, FOOT, actor);
+    CHECK(original == rt::bytes);
+    f7_select(f7::health, 1);
+    f7_select(f7::cooldown, 1);
+    f7_begin(nullptr, NONE, 0);
+    CHECK(original == rt::bytes);
+    rt::st<uint64_t>(actor + g::oVehicle, actor);
+    f7_begin(nullptr, FOOT, actor);
+    CHECK(rt::ld<int16_t>(hp) == 25);
+    rt::st<uint64_t>(actor + g::oVehicle, 0);
+    f7_begin(nullptr, FOOT, actor);
+    CHECK(rt::ld<int16_t>(hp) == 125 && !rt::ld<int16_t>(actor + g::oWeaponDelay));
+    rt::st<int16_t>(hp, 0);
+    f7_begin(nullptr, FOOT, actor);
+    CHECK(!rt::ld<int16_t>(hp));
+    rt::st<int16_t>(hp, 15);
+    f7_select(f7::health, 1);
+    clock_ms += 1000;
+    f7_begin(nullptr, FOOT, actor);
+    CHECK(rt::ld<int16_t>(hp) == 20);
+    CHECK(f7_event({Ev::KEY, 0, 1, 0, 0, "F8"}));
+    f7_begin(nullptr, FOOT, actor);
+    CHECK(rt::ld<int16_t>(hp) == 125);
+    for (int i = 0; i < 11; i++)
+        rt::st<int16_t>(ammo_base + 2 * i, i);
+    const auto before = rt::bytes;
+    bad_slot = 11;
+    f7_select(f7::ammo, 1);
+    f7_begin(nullptr, FOOT, actor);
+    CHECK(before == rt::bytes && !f7s.ui.value(f7::ammo));
+    bad_slot = 0;
+    f7_select(f7::ammo, 1);
+    f7_begin(nullptr, FOOT, actor);
+    CHECK(!rt::ld<int16_t>(ammo_base) && rt::ld<int16_t>(ammo_base + 2) == 100);
+    f7_select(f7::arsenal, 1);
+    f7_begin(nullptr, FOOT, actor);
+    CHECK(rt::ld<int16_t>(ammo_base) == 250);
+    f7_select(f7::ammo, 1);
+    f7_select(f7::recover, 1);
+    rt::st<int16_t>(ammo_base, 45);
+    f7_begin(nullptr, FOOT, actor);
+    rt::st<int16_t>(hp, 0);
+    f7_begin(nullptr, FOOT, actor);
+    rt::st<int16_t>(ammo_base, 0);
+    rt::st<int16_t>(ammo_base + 2, 240);
+    rt::st<int16_t>(hp, 125);
+    f7_begin(nullptr, FOOT, actor);
+    CHECK(rt::ld<int16_t>(ammo_base) == 45 && rt::ld<int16_t>(ammo_base + 2) == 240);
+    rt::st<int16_t>(hp, 0);
+    f7_begin(nullptr, FOOT, actor);
+    clock_ms += 45001;
+    rt::st<int16_t>(ammo_base, 0);
+    rt::st<int16_t>(hp, 125);
+    f7_begin(nullptr, FOOT, actor);
+    CHECK(!rt::ld<int16_t>(ammo_base));
+    globals[g::kPedal] = -128;
+    f7_select(f7::speed, 1);
+    f7_move(FOOT, actor, 1);
+    CHECK(globals[g::kPedal] == -192);
+    f7_select(f7::reset, 1);
+}
+void vehicle() {
+    constexpr auto v = actor + g::oRocketVelocity, hp = actor + g::oWeapon - 4;
+    rt::st<float>(v, 0.3f);
+    rt::st<float>(v + 4, 4);
+    rt::st<float>(v + 8, 0.4f);
+    rt::st<int16_t>(hp, 60);
+    rt::st<int16_t>(hp + 2, 300);
+    f7_select(f7::heal, 1);
+    f7_begin(nullptr, DRIVE, actor);
+    CHECK(rt::ld<int16_t>(hp) == 60); // request belonged to the previous actor context
+    f7_select(f7::repair, 1);
+    f7_begin(nullptr, DRIVE, actor);
+    CHECK(rt::ld<int16_t>(hp) == 300);
+    globals[g::kTicks] = 2;
+    f7_select(f7::engine, 1);
+    f7_move(DRIVE, actor, 1);
+    CHECK(rt::ld<float>(v) == 0.3f);
+    rt::st<float>(v, 0.31f);
+    f7_move(DRIVE, actor, 1);
+    CHECK(rt::ld<float>(v) > 0.31f && rt::ld<float>(v + 8) > 0.4f);
+    rt::st<float>(v, 0.4f);
+    f7_move(DRIVE, actor, 0);
+    CHECK(rt::ld<float>(v) == 0.4f);
+    f7_select(f7::brake, 1);
+    f7_begin(nullptr, DRIVE, actor);
+    CHECK(!rt::ld<float>(v) && !rt::ld<float>(v + 8) && rt::ld<float>(v + 4) == 4);
+    f7::Boost boost;
+    float x = 1.31f, z = 0;
+    CHECK(!boost.apply(x, z, 1, .05f, 3));
+    x = 1.33f;
+    CHECK(boost.apply(x, z, 1, .05f, 3) && x * 60 <= 80.001f);
+    CHECK(!boost.apply(x, z, 1, .5f, 3));
+}
+} // namespace
+} // namespace host
+int main() {
+    host::controls();
+    host::options();
+    host::player();
+    host::vehicle();
+    host::sky_and_damage();
+    std::puts("F7: input, menu, settings, graphics, simulated actors, weather and damage OK");
+}

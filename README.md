@@ -4,6 +4,10 @@ Payback 3, the Android game, running natively on x86-64 Linux and Windows by rec
 
 > Unofficial fan project. No game files included.
 
+## F7 branch for 3.0.6
+
+Build from this checkout to use the [F7 mod menu](docs/F7.md) · [Português](docs/F7.md#português-brasil). Press **F7** or hold **Back / View** for half a second during play. All overrides start disabled. The upstream downloads below contain the original port.
+
 ## What it is, and what it is not
 
 - It is a **static, ahead-of-time recompilation**. The game's AArch64 machine code is translated to C++ once, on your computer, and compiled to a normal x86-64 library.

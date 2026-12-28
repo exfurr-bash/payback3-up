@@ -8,6 +8,18 @@ file = "libpayback3.so"
 sha256 = "aa582aeff66305d49929947836f927aa3ec5a95bc0916da41231c427eec3a8bb"
 size = 6145112
 
+[functions.fnF7Sky]
+sig = "0x2434:19c9169e1a5389f4"
+addr = 0x2655fc
+
+[functions.fnF7Forecast]
+sig = "0x37c:256ab223ce805ae5"
+addr = 0x263ff0
+
+[functions.fnF7Storm]
+sig = "0x1688:cf575a4b7577e019"
+addr = 0x40dfec
+
 [functions.lzma_alone]
 nota = "bool lzma_alone(const u8* src, size_t srcLen, u8* dst, size_t dstLen): LZMA alone de los .pack"
 sig = "0xd0:70c3bfb77dced056"
@@ -142,6 +154,22 @@ addr = 0x313144
 nota = "la prueba de cohetes lee la velocidad inicial al entrar desde rLaunchSample"
 sig = "0x1d0:fede69358d3439a2"
 addr = 0x28dec4
+
+[datos.kF7SkyClock]
+ref = "0x2434:19c9169e1a5389f4#39"
+addr = 0x5de718
+
+[datos.kF7StormActive]
+ref = "0x1688:cf575a4b7577e019#9"
+addr = 0x44b4f30
+
+[datos.kF7StormDelay]
+ref = "0x1688:cf575a4b7577e019#77"
+addr = 0x5e299c
+
+[datos.kF7StormForecast]
+ref = "0x1688:cf575a4b7577e019#78"
+addr = 0x44b4f24
 
 [datos.kPlayer]
 nota = "i32: jugador actual"
@@ -633,6 +661,26 @@ nota = "u8: otro aviso abierto encima de la pausa"
 refs = ["0x4c:a95d929ad96827cf#0", "0x6c:4b6dd6690b63c5be#0", "0x90:02f722246cc6f6b0#0"]
 addr = 0x3056819
 
+[campos.oF7HP]
+refs = ["0x378:701f68d89001bf1b@4:26dd69682c674bed", "0x9450:fcac9ce79ce3e796@6:9e8504fcbdf2e40f"]
+valor = 0x600
+
+[campos.oF7MaxHP]
+refs = ["0x9450:fcac9ce79ce3e796@6:6cea971d7ba251ec"]
+valor = 0x602
+
+[campos.oF7Owner]
+refs = ["0x2ac0:16d160afa19c68c9@4:ec1ab721a9475fe4", "0xcb8:32594d298f4a7655@4:e90d0096b101a4d0"]
+valor = 0x837
+
+[campos.oF7ShotStack]
+refs = ["0x2ac0:16d160afa19c68c9@4:3818037db228ee78"]
+valor = 0xf0
+
+[campos.oF7Delay]
+refs = ["0x6fa8:8085da564454648c@4:bdd5fd6068530def", "0x6fa8:8085da564454648c@4:9293e1eced6ce067"]
+valor = 0x848
+
 [campos.kMapLimit]
 nota = "bits del f32 que limita el centro del mapa de la pausa (de -16384 a 16384)"
 refs = ["0x432c:e0c0634fb8ece3e7@4:d64b630ed39d5918", "0x432c:e0c0634fb8ece3e7@4:1794a667dc8c1684", "0x432c:e0c0634fb8ece3e7@4:53975dfad29a8d6e"]
@@ -853,6 +901,10 @@ nota = "registro con cuántas filas hay en list_end"
 refs = ["0xc04:35f2f9e1adfa1a09@4:fdacbd90cd74816c-21.rn", "0xc04:35f2f9e1adfa1a09@4:5e6aef20f305b1e7-21.rn"]
 valor = 0x15
 
+[puntos.rF7StormStart]
+ref = "0x1688:cf575a4b7577e019@4:667234ac19579a17"
+addr = 0x40ebec
+
 [puntos.rExit]
 nota = "salir del vehículo"
 tras = true
@@ -1050,6 +1102,71 @@ addr = 0x1f0c64
 nota = "después de esperar a que se cierre el panel de compartir de Android"
 ref = "0x248:ce7353996dfed058@4:4c0d92bb82e18d13"
 addr = 0x32a348
+
+[enganches.f7_sky]
+destino = "ret"
+ref = "0x2434:19c9169e1a5389f4@4:fdabc1f6800fcf96"
+addr = 0x2655fc
+
+[enganches.f7_forecast]
+destino = "ret"
+ref = "0x37c:256ab223ce805ae5@4:4dd18658d000d9a4"
+addr = 0x263ff0
+
+[enganches.f7_storm]
+destino = "ret"
+ref = "0x1688:cf575a4b7577e019@4:fdabc1f6800fcf96"
+addr = 0x40dfec
+
+[enganches.f7_impact_a]
+destino = "ret"
+ref = "0x16c:4bc32715024d5edb@4:f65f318d02aae24a"
+addr = 0x2af7d0
+
+[enganches.f7_impact_b]
+destino = "ret"
+ref = "0x378:701f68d89001bf1b@4:26dd69682c674bed"
+addr = 0x2afcdc
+
+[enganches.f7_impact_c]
+destino = "ret"
+ref = "0x268:878356bc16656828@4:a2f3cb9e381a75cf"
+addr = 0x2f7380
+
+[enganches.f7_impact_d]
+destino = "ret"
+ref = "0x22c:43243a471dee402c@4:a126a47c590af231"
+addr = 0x3da748
+
+[enganches.f7_rain]
+destino = "-"
+ref = "0x2434:19c9169e1a5389f4@4:7d2bd14c12c59ce0"
+addr = 0x265b3c
+
+[enganches.f7_storm_gate]
+destino = "rF7StormStart"
+ref = "0x1688:cf575a4b7577e019@4:6a2678e68f9fae59"
+addr = 0x40ebc0
+
+[enganches.f7_storm_weather]
+destino = "-"
+ref = "0x1688:cf575a4b7577e019@4:491e74a5d29a42b6"
+addr = 0x40f3a8
+
+[enganches.f7_explosion]
+destino = "-"
+ref = "0xcb8:32594d298f4a7655@4:a27e857d56cdb396"
+addr = 0x2b0904
+
+[enganches.f7_shot_a]
+destino = "-"
+ref = "0x2ac0:16d160afa19c68c9@4:2a3d7c4c0e31127b"
+addr = 0x2c0598
+
+[enganches.f7_shot_b]
+destino = "-"
+ref = "0x2ac0:16d160afa19c68c9@4:a30d6ab3b3edf2c3"
+addr = 0x2c2708
 
 [enganches.ctl_begin]
 nota = "entrada de la función que saca los controles de los toques"

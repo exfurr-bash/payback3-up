@@ -90,7 +90,12 @@ while [ "$(jobs -rp | wc -l)" -gt 0 ]; do wait -n || fallos=$((fallos+1)); done
 llvm-objcopy --redefine-sym pthread_mutex_lock=bionic_dtoa_lock --redefine-sym pthread_mutex_unlock=bionic_dtoa_unlock "$OUT/objs/misc.o"
 # Las funciones de compiler-rt van en un archivo: solo entran las que se usan (como libclang_rt.builtins del NDK).
 rm -f "$OUT/crt.a"; llvm-ar rcs "$OUT/crt.a" "$OUT"/objs/crt_*.o
+# Keep absolute object paths intact when the checkout contains spaces.
+objects=()
+for obj in "$OUT"/objs/*.o; do
+  [[ ${obj##*/} == crt_* ]] || objects+=("$obj")
+done
 ld.lld -shared -soname libbionic.so -z max-page-size=16384 --Bsymbolic-functions --hash-style=both -o "$OUT/libbionic.so.tmp" \
-  $(ls "$OUT"/objs/*.o | grep -v '/crt_') "$OUT/crt.a"
+  "${objects[@]}" "$OUT/crt.a"
 mv "$OUT/libbionic.so.tmp" "$OUT/libbionic.so"
 echo "libbionic.so (AOSP): ${#TAREAS[@]} objetos, $(llvm-nm -D --defined-only "$OUT/libbionic.so" | wc -l) símbolos exportados; imports: $(llvm-nm -D --undefined-only "$OUT/libbionic.so" | awk '{print $NF}' | tr '\n' ' ')"
