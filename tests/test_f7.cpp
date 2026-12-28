@@ -262,6 +262,7 @@ void options() {
 void player() {
     constexpr auto hp = actor + g::oWeapon - 4;
     rt::st<int16_t>(hp, 25);
+    rt::st<int16_t>(actor + g::oF7MaxHP, 125);
     rt::st<int16_t>(actor + g::oWeaponDelay, -2);
     const auto original = rt::bytes;
     f7_begin(nullptr, FOOT, actor);
@@ -291,6 +292,11 @@ void player() {
     CHECK(f7_event({Ev::KEY, 0, 1, 0, 0, "F8"}));
     f7_begin(nullptr, FOOT, actor);
     CHECK(rt::ld<int16_t>(hp) == 125);
+    rt::st<int16_t>(actor + g::oF7MaxHP, 800);
+    rt::st<int16_t>(hp, 650);
+    f7_select(f7::heal, 1);
+    f7_begin(nullptr, FOOT, actor);
+    CHECK(rt::ld<int16_t>(hp) == 800);
     for (int i = 0; i < 11; i++)
         rt::st<int16_t>(ammo_base + 2 * i, i);
     const auto before = rt::bytes;
@@ -342,6 +348,23 @@ void vehicle() {
     f7_select(f7::repair, 1);
     f7_begin(nullptr, DRIVE, actor);
     CHECK(rt::ld<int16_t>(hp) == 300);
+    // A mission vehicle can have more HP than the base value. Keep its
+    // observed maximum, then forget it when the actor changes.
+    rt::st<int16_t>(hp + 2, 0);
+    rt::st<int16_t>(hp, 500);
+    f7_begin(nullptr, DRIVE, actor);
+    rt::st<int16_t>(hp, 415);
+    f7_begin(nullptr, DRIVE, actor);
+    CHECK(rt::ld<int16_t>(hp) == 500);
+    f7_begin(nullptr, NONE, 0);
+    rt::st<int16_t>(hp, 125);
+    rt::st<int16_t>(hp + 2, 300);
+    f7_begin(nullptr, DRIVE, actor);
+    CHECK(rt::ld<int16_t>(hp) == 300);
+    rt::st<int16_t>(hp, 0);
+    f7_begin(nullptr, DRIVE, actor);
+    CHECK(!rt::ld<int16_t>(hp));
+    rt::st<int16_t>(hp, 300);
     globals[g::kTicks] = 2;
     f7_select(f7::engine, 1);
     f7_move(DRIVE, actor, 1);

@@ -9,6 +9,7 @@ struct F7Session {
     uint64_t pulse = 0, boost_log = 0;
     uint64_t center_until = 0, actor = 0, generation = 0, requested = 0, until = 0, back_since = 0, notice_until = 0;
     Mode mode = NONE;
+    int hp_peak = 0;
     f7::Option command = f7::count;
     std::string notice;
     std::optional<f7::Graphics> original;
@@ -258,6 +259,7 @@ void f7_begin(rt::Ctx* c, Mode mode, uint64_t obj) {
     }
     const bool entered = obj != f7s.actor || mode != f7s.mode;
     if (entered) {
+        f7s.hp_peak = 0;
         f7s.pulse = SDL_GetTicks();
         f7s.storm_until = 0;
         if (s.value(diagnostics)) std::fprintf(stderr, "[F7] mode=%s\n", kModeName[mode]);
@@ -300,19 +302,28 @@ void f7_begin(rt::Ctx* c, Mode mode, uint64_t obj) {
     const bool manual = valid && cmd == heal;
     const bool stock = valid && (cmd == arsenal || cmd == refill);
     const bool weapons = foot && (s.value(ammo) || s.value(recover) || stock);
-    if (manual || level || weapons) {
+    {
         constexpr auto at = g::oF7HP;
         const auto hp = rt::ld<int16_t>(obj + at), cap = rt::ld<int16_t>(obj + g::oF7MaxHP);
+        if (s.value(diagnostics) && (entered || manual))
+            std::fprintf(stderr, "[F7] hp=%d cap=%d peak=%d\n", int(hp), int(cap), f7s.hp_peak);
         if (hp <= 0) {
+            f7s.hp_peak = 0;
             if (foot && s.value(recover)) f7s.inventory.died(obj, rd<uint32_t>(g::kPlayer), now);
             if (manual || stock) f7_note(s.tr("Unavailable", "Indisponivel"));
             return;
         }
-        int target = hp_target(hp, cap, foot);
+        // The first mission reports a player maximum but a zero maximum for
+        // the truck. Track the peak separately for each controlled actor.
+        f7s.hp_peak = std::max(f7s.hp_peak, int(hp));
+        int target = std::max(f7s.hp_peak, int(cap));
         if (manual || level == 1 || (level == 3 && entered) || (level == 2 && now - f7s.pulse >= 1000)) {
             if (level == 2 && !manual) target = std::min(target, hp + (foot ? 5 : (target + 19) / 20));
             if (target > hp) rt::st<int16_t>(obj + at, (int16_t)target);
-            if (manual) f7_note(target ? s.tr("Restored", "Restaurado") : s.tr("Unavailable", "Indisponivel"));
+            if (manual) {
+                if (target == hp) f7_note(s.tr("Already full", "Ja esta cheio"));
+                else f7_note(s.tr("Restored", "Restaurado"));
+            }
             f7s.pulse = now;
         }
     }

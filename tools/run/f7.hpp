@@ -293,10 +293,5 @@ struct Boost {
     }
 };
 
-inline int hp_target(int hp, int cap, bool foot) {
-    if (hp <= 0 || hp > 30000) return 0;
-    if (foot) return hp <= 125 ? 125 : 0;
-    return cap >= hp && cap <= 30000 ? cap : 0;
-}
 inline int foot_axis(int current, int level) { return current <= 256 && current >= -256 ? (int)(current * walking[level]) : current; }
 } // namespace host::f7
