@@ -22,6 +22,7 @@ enum Option {
     recover,
     lethal,
     cooldown,
+    coins,
     repair,
     engine,
     brake,
@@ -62,6 +63,7 @@ inline constexpr Entry entries[] = {{"Health", "Vida", 2},
                                     {"Restore after death", "Recuperar ao renascer", 1},
                                     {"One-hit projectiles", "Disparos letais", 1},
                                     {"No weapon delay", "Sem espera para atirar", 1},
+                                    {"Infinite coins", "Moedas infinitas", 1},
                                     {"Auto repair", "Reparo automatico", 3},
                                     {"Vehicle boost", "Potencia do motor", 3},
                                     {"Stop vehicle", "Frear agora", 0},
@@ -102,7 +104,12 @@ inline constexpr float walking[] = {1.f, 1.5f, 2.f, .5f};
 inline constexpr float engines[] = {0.f, .5f, 1.f, 1.5f};
 
 struct State {
-    std::array<int, count> settings{};
+    static constexpr std::array<int, count> defaults() {
+        std::array<int, count> values{};
+        values[coins] = 1;
+        return values;
+    }
+    std::array<int, count> settings = defaults();
     int page = 0, row = 0;
     bool open = false;
     int value(Option o) const { return settings[o]; }
@@ -121,7 +128,7 @@ struct State {
             return;
         }
         if (o == reset) {
-            settings.fill(0);
+            settings = defaults();
             return;
         }
         int n = entries[o].last + 1;
@@ -166,15 +173,17 @@ struct State {
     }
     bool load(std::istream& in) {
         std::string tag;
-        if (!(in >> tag) || tag != "F7-UP-1") return false;
-        auto values = settings;
-        for (int i = 0; i < count; i++)
+        if (!(in >> tag) || (tag != "F7-UP-1" && tag != "F7-UP-2")) return false;
+        auto values = defaults();
+        for (int i = 0; i < count; i++) {
+            if (tag == "F7-UP-1" && i == coins) continue;
             if (!(in >> values[i]) || values[i] < 0 || values[i] > entries[i].last) return false;
+        }
         settings = values;
         return true;
     }
     void save(std::ostream& out) const {
-        out << "F7-UP-1";
+        out << "F7-UP-2";
         for (auto v : settings)
             out << " " << v;
         out << "\n";

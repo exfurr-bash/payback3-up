@@ -9,7 +9,7 @@ struct F7Session {
     uint64_t pulse = 0, boost_log = 0;
     uint64_t center_until = 0, actor = 0, generation = 0, requested = 0, until = 0, back_since = 0, notice_until = 0;
     Mode mode = NONE;
-    int hp_peak = 0;
+    int hp_peak = 0, coin_log = -1;
     f7::Option command = f7::count;
     std::string notice;
     std::optional<f7::Graphics> original;

@@ -8879,7 +8879,31 @@ so_bytes 6145112
 0x31a4e8 0x31a490,0x31a4ec,0x31a57c,0x31a6c8,0x31a71c,0x31a78c,0x31a7c0,0x31af50,0x31b210,0x31b380,0x31b3f0,0x31b4f4,0x31b568,0x31b57c,0x31b5d8,0x31b7b8,0x31b8c4,0x31b998,0x31ba1c,0x31bba4,0x31bc50,0x31bd24,0x31bef0,0x31c010,0x31c04c,0x31c080,0x31c128,0x31c158,0x31c194,0x31c288,0x31c2a4,0x31c2d4,0x31c3c0,0x31c4e8,0x31c5ac,0x31c61c,0x31c660,0x31c740,0x31cad8,0x31cb24,0x3259e8
 0x31ac30 0x31abb8,0x31abd4,0x31ac34,0x31ac7c,0x31ac90,0x31aca8,0x31acdc,0x31acf0,0x31ad38,0x31ad5c,0x31ad90,0x31adc4,0x31adf0,0x31ae3c,0x31ae64,0x31ae7c,0x31aea0,0x31af0c
 0x4e3528 0x4e352c,0x4e389c,0x4e38ac,0x4e38c0,0x4e38d0,0x4e3924,0x4e3938,0x4e394c,0x4e3964,0x4e3988,0x4e3998,0x4e39a8,0x4e39bc,0x4e39cc,0x4e39ec,0x4e3a00,0x4e3a24
-[enganches] 67
+[enganches] 91
+0x294a9c f7_coin_check -
+0x294c54 f7_coin_tick -
+0x294e38 f7_coin_pending -
+0x297bd4 f7_coin_overlay -
+0x297dcc f7_coin_prompt -
+0x297dfc f7_coin_prompt_a -
+0x297e48 f7_coin_prompt_b -
+0x297f48 f7_coin_reward -
+0x298194 f7_coin_prompt_c -
+0x298260 f7_coin_display -
+0x2989e0 f7_coin_details -
+0x29ccdc f7_coin_countdown -
+0x29ceb4 f7_coin_hud -
+0x29d828 f7_coin_available -
+0x29d8a8 f7_coin_shortfall -
+0x29f3bc f7_coin_cost -
+0x29f5d0 f7_coin_balance -
+0x2e8a40 f7_coin_menu -
+0x2ed2a8 f7_coin_pause_a -
+0x2eddb8 f7_coin_pause_b -
+0x310268 f7_coin_list -
+0x319368 f7_coin_price_a -
+0x319394 f7_coin_price_b -
+0x38bcbc f7_coin_spend -
 0x2655fc f7_sky ret
 0x263ff0 f7_forecast ret
 0x40dfec f7_storm ret
@@ -11659,7 +11683,7 @@ so_bytes 6145112
 0x3d64d4 1
 0x438458 1
 0x4fe9a8 1
-[valores] 294
+[valores] 321
 fnF7Sky 0x2655fc sig
 fnF7Forecast 0x263ff0 sig
 fnF7Storm 0x40dfec sig
@@ -11685,6 +11709,9 @@ fnVehicle 0x20baf4 sig
 fnMinimapHit 0x20556c sig
 fnClosePanels 0x313144 sig
 fnLaunchSample 0x28dec4 sig
+kF7ProfileActive 0x427f448 dato
+kF7SessionMode 0x2c481bc dato
+kF7ProfileCoins 0x427c693 dato
 kF7SkyClock 0x5de718 dato
 kF7StormActive 0x44b4f30 dato
 kF7StormDelay 0x5e299c dato
@@ -11871,6 +11898,30 @@ rLaunchSample 0x2ccb38 punto
 rPhotoWidgetsDone 0x1f1dc0 punto
 rPhotoTouchCamera 0x1f0c64 punto
 rPhotoShareWaitDone 0x32a348 punto
+f7_coin_check 0x294a9c enganche
+f7_coin_tick 0x294c54 enganche
+f7_coin_pending 0x294e38 enganche
+f7_coin_overlay 0x297bd4 enganche
+f7_coin_prompt 0x297dcc enganche
+f7_coin_prompt_a 0x297dfc enganche
+f7_coin_prompt_b 0x297e48 enganche
+f7_coin_reward 0x297f48 enganche
+f7_coin_prompt_c 0x298194 enganche
+f7_coin_display 0x298260 enganche
+f7_coin_details 0x2989e0 enganche
+f7_coin_countdown 0x29ccdc enganche
+f7_coin_hud 0x29ceb4 enganche
+f7_coin_available 0x29d828 enganche
+f7_coin_shortfall 0x29d8a8 enganche
+f7_coin_cost 0x29f3bc enganche
+f7_coin_balance 0x29f5d0 enganche
+f7_coin_menu 0x2e8a40 enganche
+f7_coin_pause_a 0x2ed2a8 enganche
+f7_coin_pause_b 0x2eddb8 enganche
+f7_coin_list 0x310268 enganche
+f7_coin_price_a 0x319368 enganche
+f7_coin_price_b 0x319394 enganche
+f7_coin_spend 0x38bcbc enganche
 f7_sky 0x2655fc enganche
 f7_forecast 0x263ff0 enganche
 f7_storm 0x40dfec enganche

@@ -1,3 +1,17 @@
+// Each hook runs just after a local read of the native unlimited flag.
+// Leave the profile, balance, save routines and manual pause controls alone.
+template <size_t Reg, bool Timer = false> bool f7_coin(rt::Ctx* c) {
+    std::lock_guard<std::recursive_mutex> lock(g_in_mu);
+    const bool local = rd<uint32_t>(g::kF7SessionMode) < 2 && rd<uint8_t>(g::kF7ProfileActive);
+    const bool enabled = local && f7s.ui.value(f7::coins);
+    if (enabled && !c->x[Reg] && !rd<uint8_t>(g::kF7ProfileCoins)) c->x[Reg] = 1;
+    if constexpr (Timer) {
+        if (f7s.ui.value(f7::diagnostics) && std::exchange(f7s.coin_log, int(enabled)) != int(enabled))
+            std::fprintf(stderr, "[F7] coins=%s timer=%s\n", enabled ? "native-unlimited" : "profile", c->x[Reg] ? "suspended" : "normal");
+    }
+    return false;
+}
+
 // Entry hooks can call the original through the port's own function table.
 // Only change samples from the current sky draw, never world or mission time.
 struct SkyFrame {

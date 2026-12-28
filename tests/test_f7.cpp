@@ -207,7 +207,10 @@ void controls() {
     CHECK(event(Ev::PAD, "back", 0));
     CHECK(taps.size() == 2 && f7s.ui.open);
     key("Up");
-    CHECK(f7s.ui.row == f7::cooldown);
+    CHECK(f7s.ui.row == f7::coins && f7s.ui.value(f7::coins));
+    key("Return");
+    CHECK(!f7s.ui.value(f7::coins));
+    key("Return");
     key("Down");
     key("Right");
     CHECK(f7s.ui.row == f7::repair);
@@ -236,6 +239,18 @@ void controls() {
 }
 void options() {
     f7::State s, t;
+    CHECK(s.value(f7::coins) && !s.value(f7::health));
+    // V1 had no coin field. Keep the original positions of later preferences.
+    std::istringstream legacy("F7-UP-1 0 0 1 2 1 0 0 0 0 1 1 3 0 0 0 0 0 3 3 3 2 2 2 2 0 0 0 0 0 0 1 1 0 0");
+    CHECK(t.load(legacy) && t.value(f7::coins) && t.value(f7::cooldown) && t.value(f7::repair) == 1);
+    CHECK(t.value(f7::engine) == 3 && t.value(f7::quality) == 3 && t.value(f7::diagnostics) && t.value(f7::language));
+    t.change(f7::coins, 1);
+    CHECK(!t.value(f7::coins));
+    std::stringstream saved;
+    t.save(saved);
+    CHECK(s.load(saved) && s.settings == t.settings && !s.value(f7::coins));
+    s.change(f7::reset, 1);
+    CHECK(s.settings == f7::State{}.settings && s.value(f7::coins));
     std::stringstream io;
     for (int i = 0; i < f7::count; i++)
         s.change((f7::Option)i, -1);
@@ -243,7 +258,7 @@ void options() {
     s.change(f7::speed, 1);
     s.save(io);
     CHECK(t.load(io) && t.settings == s.settings);
-    for (auto str : {"invalid", "F7-UP-1 0 0", "F7-UP-1 -1", "F7-UP-1 0 0 4"}) {
+    for (auto str : {"invalid", "F7-UP-1 0 0", "F7-UP-1 -1", "F7-UP-1 0 0 4", "F7-UP-2 0 0", "F7-UP-2 0 0 0 0 0 0 0 0 0 0 2"}) {
         std::istringstream invalid(str);
         CHECK(!t.load(invalid) && t.settings == s.settings);
     }
@@ -261,6 +276,32 @@ void options() {
     f7_select(f7::reset, 1);
     f7_begin(nullptr, FOOT, actor);
     CHECK(globals == original && !f7s.original);
+}
+void native_coins() {
+    rt::Ctx c{};
+    globals[g::kF7ProfileCoins] = 0;
+    globals[g::kF7SessionMode] = 0;
+    globals[g::kF7ProfileActive] = 0;
+    CHECK(!f7_coin<8>(&c) && !c.x[8]);
+    globals[g::kF7ProfileActive] = 1;
+    const auto profile = globals;
+    c.x[10] = 57;
+    CHECK((!f7_coin<8, true>(&c)) && c.x[8] == 1 && !c.x[9]);
+    CHECK(!f7_coin<9>(&c) && c.x[9] == 1);
+    CHECK(!f7_coin<12>(&c) && c.x[12] == 1 && c.x[10] == 57);
+    CHECK(globals == profile);
+    globals[g::kF7SessionMode] = 2;
+    c.x[8] = 0;
+    CHECK(!f7_coin<8>(&c) && !c.x[8]);
+    globals[g::kF7SessionMode] = 1;
+    CHECK(!f7_coin<8>(&c) && c.x[8] == 1);
+    f7_select(f7::coins, 1);
+    c.x[8] = 0;
+    CHECK(!f7_coin<8>(&c) && !c.x[8]);
+    globals[g::kF7ProfileCoins] = 1;
+    c.x[8] = 1;
+    CHECK(!f7_coin<8>(&c) && c.x[8] == 1);
+    f7_select(f7::coins, 1);
 }
 void player() {
     constexpr auto hp = actor + g::oWeapon - 4;
@@ -422,8 +463,9 @@ void vehicle() {
 int main() {
     host::controls();
     host::options();
+    host::native_coins();
     host::player();
     host::vehicle();
     host::sky_and_damage();
-    std::puts("F7: input, menu, settings, graphics, simulated actors, weather and damage OK");
+    std::puts("F7: input, menu, settings, local coins, graphics, simulated actors, weather and damage OK");
 }

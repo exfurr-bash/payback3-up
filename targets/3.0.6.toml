@@ -155,6 +155,18 @@ nota = "la prueba de cohetes lee la velocidad inicial al entrar desde rLaunchSam
 sig = "0x1d0:fede69358d3439a2"
 addr = 0x28dec4
 
+[datos.kF7ProfileActive]
+ref = "0xdc:fa9b0988a1d610f9#1"
+addr = 0x427f448
+
+[datos.kF7SessionMode]
+ref = "0x2c:c2d10f6abd08e6d5#0"
+addr = 0x2c481bc
+
+[datos.kF7ProfileCoins]
+ref = "0xdc:fa9b0988a1d610f9#0"
+addr = 0x427c693
+
 [datos.kF7SkyClock]
 ref = "0x2434:19c9169e1a5389f4#39"
 addr = 0x5de718
@@ -1102,6 +1114,126 @@ addr = 0x1f0c64
 nota = "después de esperar a que se cierre el panel de compartir de Android"
 ref = "0x248:ce7353996dfed058@4:4c0d92bb82e18d13"
 addr = 0x32a348
+
+[enganches.f7_coin_check]
+destino = "-"
+ref = "0x2c:dba70c1cb653c2bf@4:f3c95ac9d6d2306b"
+addr = 0x294a9c
+
+[enganches.f7_coin_tick]
+destino = "-"
+ref = "0x22c:52413b485a502d06@4:fb3287beddbe3f1c"
+addr = 0x294c54
+
+[enganches.f7_coin_pending]
+destino = "-"
+ref = "0x94:3e17e6c8568045de@4:35d8ccd2be1a3fdc"
+addr = 0x294e38
+
+[enganches.f7_coin_overlay]
+destino = "-"
+ref = "0x52ec:a881942fed83e012@4:44bebdec559d1570"
+addr = 0x297bd4
+
+[enganches.f7_coin_prompt]
+destino = "-"
+ref = "0x52ec:a881942fed83e012@4:690027fcc9723aef"
+addr = 0x297dcc
+
+[enganches.f7_coin_prompt_a]
+destino = "-"
+ref = "0x52ec:a881942fed83e012@4:568e41730a85d2fc"
+addr = 0x297dfc
+
+[enganches.f7_coin_prompt_b]
+destino = "-"
+ref = "0x52ec:a881942fed83e012@4:48fbb701f96526d7"
+addr = 0x297e48
+
+[enganches.f7_coin_reward]
+destino = "-"
+ref = "0x52ec:a881942fed83e012@4:4008deedad70d48c"
+addr = 0x297f48
+
+[enganches.f7_coin_prompt_c]
+destino = "-"
+ref = "0x52ec:a881942fed83e012@4:3a1246b8522e2d53"
+addr = 0x298194
+
+[enganches.f7_coin_display]
+destino = "-"
+ref = "0x52ec:a881942fed83e012@4:246e6988c3140f3f"
+addr = 0x298260
+
+[enganches.f7_coin_details]
+destino = "-"
+ref = "0x52ec:a881942fed83e012@4:453049678782e65e"
+addr = 0x2989e0
+
+[enganches.f7_coin_countdown]
+destino = "-"
+ref = "0x194:2b71a212f2203a68@4:28313bc541dbede7"
+addr = 0x29ccdc
+
+[enganches.f7_coin_hud]
+destino = "-"
+ref = "0x22c:e33764bd9b09b2f1@4:72463a24d23c9149"
+addr = 0x29ceb4
+
+[enganches.f7_coin_available]
+destino = "-"
+ref = "0x48:4a76a87fa37fb95c@4:aef75bfebe46bbe5"
+addr = 0x29d828
+
+[enganches.f7_coin_shortfall]
+destino = "-"
+ref = "0x40:f8c4f41a9f5c0e0f@4:76ca1f30cabdf8e9"
+addr = 0x29d8a8
+
+[enganches.f7_coin_cost]
+destino = "-"
+ref = "0x1c0:d8498b0819afba4d@4:4ca820358865b1ae"
+addr = 0x29f3bc
+
+[enganches.f7_coin_balance]
+destino = "-"
+ref = "0x8c:eae051218c613f93@4:2d31d6495f214e52"
+addr = 0x29f5d0
+
+[enganches.f7_coin_menu]
+destino = "-"
+ref = "0xb2c:4ca3a9a00b295876@4:28059807f38818a3"
+addr = 0x2e8a40
+
+[enganches.f7_coin_pause_a]
+destino = "-"
+ref = "0x9450:fcac9ce79ce3e796@4:4822f785ee7c455a"
+addr = 0x2ed2a8
+
+[enganches.f7_coin_pause_b]
+destino = "-"
+ref = "0x9450:fcac9ce79ce3e796@4:b14c48866058a792"
+addr = 0x2eddb8
+
+[enganches.f7_coin_list]
+destino = "-"
+ref = "0x108:10e6e14912130a86@4:03ab4feb329ba49d"
+addr = 0x310268
+
+[enganches.f7_coin_price_a]
+destino = "-"
+ref = "0x1bc:cb943949998c3b64@4:878f8d671402c97a"
+addr = 0x319368
+
+[enganches.f7_coin_price_b]
+destino = "-"
+ref = "0x1bc:cb943949998c3b64@4:91ec134628424484"
+addr = 0x319394
+
+[enganches.f7_coin_spend]
+destino = "-"
+ref = "0xdc:fa9b0988a1d610f9@4:b9d2687e8e9b472e"
+addr = 0x38bcbc
 
 [enganches.f7_sky]
 destino = "ret"

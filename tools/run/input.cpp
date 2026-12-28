@@ -42,6 +42,12 @@
 #include "rt_host.hpp"
 
 // Puntos de enganche en el código del juego ([enganches] de targets/<versión>.toml); los define recomp/all/table.cpp, en generated/<versión>/.
+using CoinHook = bool (*)(rt::Ctx*);
+extern CoinHook hook_f7_coin_check, hook_f7_coin_pending, hook_f7_coin_overlay, hook_f7_coin_prompt, hook_f7_coin_display,
+    hook_f7_coin_countdown, hook_f7_coin_menu, hook_f7_coin_tick, hook_f7_coin_prompt_a, hook_f7_coin_prompt_b, hook_f7_coin_prompt_c,
+    hook_f7_coin_details, hook_f7_coin_hud, hook_f7_coin_available, hook_f7_coin_shortfall, hook_f7_coin_cost, hook_f7_coin_balance,
+    hook_f7_coin_pause_a, hook_f7_coin_pause_b, hook_f7_coin_list, hook_f7_coin_price_a, hook_f7_coin_price_b, hook_f7_coin_spend,
+    hook_f7_coin_reward;
 extern bool (*hook_f7_sky)(rt::Ctx*), (*hook_f7_forecast)(rt::Ctx*), (*hook_f7_rain)(rt::Ctx*),
     (*hook_f7_storm)(rt::Ctx*), (*hook_f7_storm_gate)(rt::Ctx*), (*hook_f7_storm_weather)(rt::Ctx*),
     (*hook_f7_impact_a)(rt::Ctx*), (*hook_f7_impact_b)(rt::Ctx*), (*hook_f7_impact_c)(rt::Ctx*), (*hook_f7_impact_d)(rt::Ctx*),
@@ -1491,6 +1497,14 @@ void input_init(const Config& cfg, SDL_Window* win, const std::string& out) {
     g_out = out;
     motion_methods();
     keyboard_methods();
+    hook_f7_coin_tick = f7_coin<8, true>;
+    hook_f7_coin_prompt_a = hook_f7_coin_prompt_b = hook_f7_coin_prompt_c = hook_f7_coin_details = f7_coin<8>;
+    hook_f7_coin_hud = hook_f7_coin_available = hook_f7_coin_shortfall = hook_f7_coin_cost = hook_f7_coin_balance = f7_coin<8>;
+    hook_f7_coin_pause_a = hook_f7_coin_pause_b = hook_f7_coin_list = f7_coin<8>;
+    hook_f7_coin_price_a = hook_f7_coin_price_b = hook_f7_coin_spend = f7_coin<8>;
+    hook_f7_coin_check = hook_f7_coin_pending = hook_f7_coin_overlay = hook_f7_coin_prompt = f7_coin<9>;
+    hook_f7_coin_display = hook_f7_coin_countdown = hook_f7_coin_menu = f7_coin<9>;
+    hook_f7_coin_reward = f7_coin<12>;
     hook_f7_sky = f7_sky;
     hook_f7_forecast = f7_forecast;
     hook_f7_rain = f7_rain;
