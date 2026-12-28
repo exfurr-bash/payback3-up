@@ -326,6 +326,36 @@ void player() {
     rt::st<uint64_t>(actor + g::oVehicle, 0);
     f7_begin(nullptr, FOOT, actor);
     CHECK(rt::ld<int16_t>(hp) == 125 && !rt::ld<int16_t>(actor + g::oWeaponDelay));
+    // Preserve the wind-up, including both stages of a remote charge.
+    const auto delay = actor + g::oWeaponDelay, secondary = actor + g::oF7Delay;
+    auto check_delay = [&](int weapon, int16_t now, bool preserve) {
+        rt::st<int32_t>(actor + g::oWeapon, weapon);
+        rt::st<int16_t>(delay, now);
+        rt::st<int16_t>(secondary, -160);
+        f7_begin(nullptr, FOOT, actor);
+        CHECK(rt::ld<int16_t>(delay) == (preserve ? now : 0));
+        CHECK(rt::ld<int16_t>(secondary) == (preserve ? -160 : 0));
+    };
+    check_delay(0, -71, true);
+    check_delay(0, -70, false);
+    check_delay(3, -63, true);
+    check_delay(3, -62, false);
+    check_delay(g::kReleaseB, -91, true);
+    check_delay(g::kReleaseB, -90, true);
+    check_delay(g::kReleaseB, -41, true);
+    check_delay(g::kReleaseB, -40, false);
+    check_delay(13, -160, false);
+    check_delay(g::kReleaseA, -250, false);
+    rt::st<int16_t>(delay, 30);
+    rt::st<int16_t>(secondary, 12);
+    f7_begin(nullptr, FOOT, actor);
+    CHECK(rt::ld<int16_t>(delay) == 30 && rt::ld<int16_t>(secondary) == 12);
+    f7_select(f7::cooldown, 1);
+    check_delay(13, -160, true);
+    f7_select(f7::cooldown, 1);
+    rt::st<int32_t>(actor + g::oWeapon, 0);
+    rt::st<int16_t>(delay, 0);
+    rt::st<int16_t>(secondary, 0);
     rt::st<int16_t>(hp, 0);
     f7_begin(nullptr, FOOT, actor);
     CHECK(!rt::ld<int16_t>(hp));

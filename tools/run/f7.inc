@@ -263,6 +263,20 @@ bool f7_inventory(rt::Ctx* c, uint64_t obj, bool all, bool fill) {
     if (track) f7s.inventory.remember(obj, pl, next);
     return true;
 }
+
+void f7_skip_recovery(uint64_t obj) {
+    // In 3.0.6 the clock counts up through negative ticks. These attacks
+    // fire when the clock crosses a marker. Skip only the recovery after it.
+    constexpr int32_t knife = 0, grenades = 3, explosives = g::kReleaseB;
+    const auto weapon = rt::ld<int32_t>(obj + g::oWeapon);
+    const auto delay = rt::ld<int16_t>(obj + g::oWeaponDelay);
+    if (weapon == knife && delay < -70) return;
+    if (weapon == grenades && delay < -62) return;
+    if (weapon == explosives && delay < -40) return; // preserve both -90 and -40
+    if (delay < 0) rt::st<int16_t>(obj + g::oWeaponDelay, 0);
+    if (rt::ld<int16_t>(obj + g::oF7Delay) < 0) rt::st<int16_t>(obj + g::oF7Delay, 0);
+}
+
 void f7_begin(rt::Ctx* c, Mode mode, uint64_t obj) {
     using namespace f7;
     auto& s = f7s.ui;
@@ -340,9 +354,7 @@ void f7_begin(rt::Ctx* c, Mode mode, uint64_t obj) {
             f7s.pulse = now;
         }
     }
-    if (foot && s.value(cooldown))
-        for (auto field : {g::oWeaponDelay, g::oF7Delay})
-            if (rt::ld<int16_t>(obj + field) < 0) rt::st<int16_t>(obj + field, 0);
+    if (foot && s.value(cooldown)) f7_skip_recovery(obj);
     if (weapons) {
         const bool ok = f7_inventory(c, obj, stock && cmd == arsenal, stock || s.value(ammo));
         if (!ok) {
