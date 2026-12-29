@@ -103,6 +103,8 @@ footer p{margin-top:12px}
 .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#f9f3e7;color:#0d0e16;font-size:14px;font-weight:700;padding:13px 25px;box-shadow:0 4px 18px #08091152;border-radius:8px;z-index:4;width:max-content;max-width:90vw}
 .toast:empty{display:none}
 .release{display:grid;grid-template-columns:26% minmax(0,1fr);gap:5%;padding-top:10px}
+.release+.release{border-top:1px solid var(--line);margin-top:40px;padding-top:40px}
+.changes .text-link{margin-top:10px}
 .stamp{align-self:start;position:sticky;top:26px}
 .stamp h3{font-size:clamp(17px,1.65vw,24px);line-height:1.4}
 .stamp span{display:block;margin-top:8px;font:600 14px/1.4 var(--mono);color:var(--gold)}

@@ -4,7 +4,9 @@ Payback 3, the Android game, running natively on x86-64 Linux and Windows by rec
 
 > Unofficial fan project. No game files included.
 
-## F7 branch for 3.0.6
+## Experimental F7 integration for UP 0.8.4
+
+This branch combines F7 with Payback 3 UP 0.8.4 for game version **3.0.6**. We tested gameplay on Linux. Windows testing is still pending. For the regular F7 build, use [f7-3.0.6](https://github.com/exfurr-bash/payback3-up/tree/f7-3.0.6). Both branches build F7 into the port.
 
 [Visit the F7 website](https://exfurr-bash.github.io/payback3-up/) · [Controls](https://exfurr-bash.github.io/payback3-up/#controls) · [Setup](https://exfurr-bash.github.io/payback3-up/#setup) · [Changelog](https://exfurr-bash.github.io/payback3-up/#changelog)
 
