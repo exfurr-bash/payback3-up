@@ -276,6 +276,8 @@ GESTION_LOCAL = (*MANTENIMIENTO, *ACCESOS, "adb-importar", "adb-instalar")
 
 
 def ejecutar(motor, ui, accion, ruta, pedido):
+    if accion in ("config-leer", "config-guardar", "preparar", "jugar", "estado"):
+        motor.prepare_f7_directory()
     if accion in ("config-leer", "config-guardar"):
         ajustes(motor, accion)
     elif accion == "radio-analizar":

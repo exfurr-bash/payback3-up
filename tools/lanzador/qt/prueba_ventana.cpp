@@ -654,11 +654,11 @@ private slots:
         const auto motor = qEnvironmentVariable("PB3_PRUEBA_CONFIG_MOTOR");
         if (motor.isEmpty())
             QSKIP("Motor real opcional; requiere el port empaquetado.");
-        const QDir config(home->filePath("config"));
-        QVERIFY(config.mkpath("payback3"));
+        const QDir config(home->filePath("data"));
+        QVERIFY(config.mkpath("payback3/juego/F7"));
         for (const auto &nombre : {"CONFIG", "DATA", "CACHE", "STATE"})
             qputenv(QByteArray("XDG_") + nombre + "_HOME", home->filePath(QByteArray(nombre).toLower()).toUtf8());
-        const auto ruta = config.filePath("payback3/port.toml");
+        const auto ruta = config.filePath("payback3/juego/F7/port.toml");
         QVERIFY(QFile::copy(qEnvironmentVariable("PB3_PRUEBA_PORT_TOML"), ruta));
 
         Ventana ventana({motor, {}}, {}, true);
@@ -859,7 +859,7 @@ private slots:
         for (const auto &nombre : {"CONFIG", "DATA", "CACHE", "STATE"})
             qputenv(QByteArray("XDG_") + nombre + "_HOME", home->filePath(QByteArray(nombre).toLower()).toUtf8());
 
-        const auto rutaConfig = home->filePath("config/payback3/port.toml");
+        const auto rutaConfig = home->filePath("data/payback3/juego/F7/port.toml");
         QVERIFY(QDir().mkpath(QFileInfo(rutaConfig).path()));
         QVERIFY(QFile::copy(qEnvironmentVariable("PB3_PRUEBA_PORT_TOML"), rutaConfig));
         const auto borrada = home->filePath("Carpeta borrada");

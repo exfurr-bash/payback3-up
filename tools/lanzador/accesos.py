@@ -24,7 +24,7 @@ def icono(motor):
 
 
 def contenido(motor):
-    exe = str(Path(motor.__file__).resolve())
+    exe = str(Path(motor.__file__).absolute())  # keep the public launcher beside F7/
     if any(c in exe for c in "\n\r\t"):
         raise configuracion.ErrorConfig("ruta", "La ruta del lanzador contiene caracteres que el escritorio no admite.")
     # Primero se escapa el argumento de Exec y después el valor de Desktop Entry.

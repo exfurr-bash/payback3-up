@@ -19,7 +19,7 @@ namespace rt { struct Ctx; }
 
 namespace host {
 
-// ---------------------------------------------------------------- config.cpp: ~/.config/payback3/port.toml
+// ---------------------------------------------------------------- config.cpp: F7/port.toml
 enum Screen { WINDOWED, FULLSCREEN, BORDERLESS };   // ventana.modo: "ventana", "completa", "sin_bordes"
 extern const char* const kScreenNames[3];
 constexpr int kMinScale = 20, kMaxScale = 250;      // [interfaz], en %

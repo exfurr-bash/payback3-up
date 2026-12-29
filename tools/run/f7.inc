@@ -27,13 +27,13 @@ void f7_note(const std::string& message) {
 void f7_init() {
     if (g_cfg.path.empty() || g_cfg.path == "/dev/null") return;
     f7s.config = g_cfg.path + ".f7";
-    std::ifstream file(f7s.config);
+    std::ifstream file(std::filesystem::path(std::u8string(f7s.config.begin(), f7s.config.end())));
     if (file && f7s.ui.load(file)) f7s.update_graphics = f7::custom_graphics(f7s.ui);
 }
 void f7_save() {
     if (f7s.config.empty()) return;
     const auto temp = f7s.config + ".tmp";
-    std::ofstream out(temp, std::ios::trunc);
+    std::ofstream out(std::filesystem::path(std::u8string(temp.begin(), temp.end())), std::ios::trunc);
     f7s.ui.save(out);
     out.close();
     if (!out || !SDL_RenamePath(temp.c_str(), f7s.config.c_str())) {

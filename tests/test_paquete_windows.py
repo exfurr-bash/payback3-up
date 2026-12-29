@@ -164,7 +164,7 @@ sys.exit(protocolo.main(m, sys.argv[1:]))
         assert plan["trabajos"] == min(2, plan["hilos"]), plan
         etapas = [m["id"] for m in mensajes if m["tipo"] == "etapa"]
         print("   etapas:", etapas)
-        assert (local / "payback3-up/config/port.toml").is_file(), list(local.rglob("*"))[:40]
+        assert (inst / "F7/port.toml").is_file(), list(local.rglob("*"))[:40]
         hechos = list((local / "payback3-up/cache/lib").glob("*/*.exe"))
         assert sorted(p.name for p in hechos) == ["pb3_cache.exe", "pb3_m4.exe"], hechos
         for p in hechos:
@@ -190,7 +190,7 @@ sys.exit(protocolo.main(m, sys.argv[1:]))
 
         paso("configuración")
         conf = next(m for m in protocolo("config-leer") if m["tipo"] == "configuracion")
-        port = local / "payback3-up/config/port.toml"
+        port = inst / "F7/port.toml"
         antes = port.read_text(encoding="utf-8")
         assert 'idioma = "@' not in antes and 'modo = "sin_bordes"' in antes, antes
         protocolo("config-guardar", entrada=json.dumps({"v": 1, "revision": conf["revision"], "cambios": {"ventana.ancho": 1111}}).encode() + b"\n")

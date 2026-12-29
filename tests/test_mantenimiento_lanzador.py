@@ -69,7 +69,7 @@ class Mantenimiento(unittest.TestCase):
         self.datos = self.home / "DATA/payback3"
         self.partidas = self.datos / "partidas"
         self.respaldos = self.datos / "respaldos/partidas"
-        self.port = self.home / "CONFIG/payback3/port.toml"
+        self.port = self.datos / "juego/F7/port.toml"
         self.cache = self.home / "CACHE/payback3"
         self.juego = self.datos / "juego"
         self.nivel = self.partidas / "data/misión"

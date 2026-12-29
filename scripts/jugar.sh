@@ -4,7 +4,7 @@
 # PB3_DATA y PB3_EXT (en el entorno): otra carpeta de partidas.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-export PB3_CONFIG="${PB3_CONFIG:-$HOME/.config/payback3/port.toml}"
+export PB3_CONFIG="${PB3_CONFIG:-$PWD/F7/port.toml}"
 V=auto
 if [ -f "$PB3_CONFIG" ]; then V=$(python3 -I -c 'import sys,tomllib; print(tomllib.load(open(sys.argv[1],"rb")).get("juego",{}).get("version","auto"))' "$PB3_CONFIG"); fi
 if [[ "${1:-}" =~ ^[0-9]+$ || $# = 0 ]]; then

@@ -19,7 +19,7 @@ void f7_radio_select(f7::Option row, int direction) {
     const auto& s = f7s.ui;
     auto& settings = g_cfg.radio;
     if (row == f7::radio_folder) {
-        if (!radio::open_folder()) f7_note(s.tr("Open ~/Payback 3 Radio", "Abra ~/Payback 3 Radio"));
+        if (!radio::open_folder()) f7_note(s.tr("Open F7/Radio", "Abra F7/Radio"));
         return;
     }
     if (row == f7::radio_source) {
@@ -60,7 +60,7 @@ void f7_radio_status(HelpLines& lines) {
         return;
     }
     const auto d = radio::display();
-    if (source == radio::Source::folder) lines.emplace_back(s.tr("Folder", "Pasta"), "~/Payback 3 Radio");
+    if (source == radio::Source::folder) lines.emplace_back(s.tr("Folder", "Pasta"), "F7/Radio");
     std::string status;
     if (d.indexing) status = s.tr("Scanning...", "Buscando...");
     else if (d.empty) status = s.tr("No playable tracks", "Sem faixas validas");

@@ -15,7 +15,7 @@
 // Entorno: el de pb3_m3 (PB3_DATA, PB3_EXT, PB3_OBB, PB3_NOTRACE) y además:
 //   PB3_STOP (vacío por defecto: sin parada), PB3_VK_VALIDATION=1, PB3_VK_SYNC=1,
 //   PB3_APK=ruta para getPackageCodePath (el .so si no), PB3_SHOT_EVERY=segundos entre capturas (5), PB3_VK_FMT_REVERSE=1 (experimento del formato).
-//   PB3_CONFIG=port.toml (por defecto ~/.config/payback3/port.toml; /dev/null: valores por defecto),
+//   PB3_CONFIG=port.toml (por defecto F7/port.toml; /dev/null: valores por defecto),
 //   PB3_RES=1920x1080, PB3_LOCALE=es_MX, PB3_PAUSE=0|1, PB3_AUDIO=0|1 (mandan sobre el fichero),
 //   PB3_CACHE=dir (~/.cache/payback3): lo que se puede volver a generar (mips del juego, texturas BC7),
 //   PB3_INPUT_PLAY / PB3_INPUT_REC (input.cpp), PB3_AUDIO_REC=1 (audio.cpp).
@@ -266,7 +266,8 @@ int main(int argc, char** argv) {
     host::Config cfg;
     std::optional<host::ConfigLock> config_lock;
     try {
-        const auto path = env("PB3_CONFIG", home + "/.config/payback3/port.toml");
+        const char* base = SDL_GetBasePath();
+        const auto path = env("PB3_CONFIG", std::string(base ? base : "./") + "F7/port.toml");
         config_lock.emplace(path);
         cfg = host::load_config(path);
     } catch (const std::exception& e) {
@@ -322,9 +323,8 @@ int main(int argc, char** argv) {
     rt::android::set_host_pump(pump);
     host::input_init(cfg, g_win, out);
     namespace radio = host::radio;
-    const auto radio_state = cfg.path.empty() ? std::filesystem::path{} : radio::from_utf8(cfg.path).parent_path();
-    const auto radio_cache = radio::from_utf8(env("XDG_CACHE_HOME", home + "/.cache")) / "payback3" / "radio";
-    radio::start(cfg.radio, radio_cache, cfg.path.empty() ? radio_state : radio_state / "radio-posicion");
+    const auto folder = cfg.path.empty() ? std::filesystem::path{} : std::filesystem::absolute(radio::from_utf8(cfg.path)).parent_path();
+    radio::start(cfg.radio, folder.empty() ? folder : folder / "radio-index", folder.empty() ? folder : folder / "radio-posicion");
     host::photo_init();
     // El juego los vuelve a pedir cuando cambia el tamaño; la tabla de jni.cpp se queda con los del arranque.
     rt::android::set_java_method("ANDROID_getScreenDensity ()F", [](auto&) { return rt::android::JavaResult{rt::android::device().density(), ""}; });

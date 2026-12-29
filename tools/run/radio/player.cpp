@@ -90,10 +90,9 @@ bool same(const Playlist& a, const Playlist& b) {
 }
 
 // Keep the F7 playlist separate from the existing Music library and user stations.
-fs::path f7_folder() {
-    const char* home = SDL_GetUserFolder(SDL_FOLDER_HOME);
-    if (!home || !*home) return {};
-    const auto path = from_utf8(home) / "Payback 3 Radio";
+fs::path f7_folder(const fs::path& state) {
+    if (state.empty()) return {};
+    const auto path = state.parent_path() / "Radio";
     std::error_code ec;
     fs::create_directories(path, ec);
     if (ec || !fs::is_directory(path, ec)) return {};
@@ -113,6 +112,7 @@ public:
         scan_requested_ = true;
         changed_.notify_all();
     }
+    fs::path folder() const { return f7_folder(state_); }
     Display display();
     std::vector<std::string> station_status(bool spanish);
 
@@ -404,7 +404,7 @@ void Player::scan(std::stop_token stop, fs::path cache) {
                 std::fprintf(stderr, "[radio] indexado inicio %llu ms\n", static_cast<unsigned long long>(start));
                 Settings settings = settings_;
                 if (folder) {
-                    auto path = f7_folder();
+                    auto path = f7_folder(state_);
                     if (path.empty()) {
                         std::fprintf(stderr, "[radio] F7 folder unavailable\n");
                         if (!stop.stop_requested()) publish({}, true);
@@ -508,7 +508,8 @@ void stop() { if (player()) player()->shutdown(); }
 void rescan() { if (player()) player()->rescan(); }
 
 bool open_folder() {
-    const auto path = f7_folder();
+    if (!player()) return false;
+    const auto path = player()->folder();
     if (path.empty()) return false;
     // Encode bytes for a local file URI. Never pass a pathname to the shell.
     const auto bytes = path.generic_u8string();

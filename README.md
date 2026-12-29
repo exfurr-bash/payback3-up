@@ -10,6 +10,12 @@ Payback 3, the Android game, running natively on x86-64 Linux and Windows by rec
 
 Build from this checkout to use the [F7 mod menu](docs/F7.md) · [Português](docs/F7.md#português-brasil). Press **F7** or hold **Back / View** for half a second during play. **Infinite coins** starts enabled for local play. All other overrides start disabled. Use **Player → Anti-ragdoll** for impacts or **Radio → F7 folder** to play your music in a vehicle. The upstream downloads below contain the original port.
 
+### Personal files
+
+The F7 launcher keeps your custom files in **`F7/` beside the launcher**. Add songs to `F7/Radio/`. Your controls and audio choices live in `F7/port.toml`, menu preferences in `F7/port.toml.f7` and optional lighting profiles in `F7/Shaders/`. The radio index and playback positions stay in the same F7 folder. Git ignores this directory.
+
+On first launch, existing settings are copied from the previous profile. If you used the earlier home-folder playlist, move those tracks into `F7/Radio/`. A system-wide Linux installation uses `$XDG_DATA_HOME/payback3/juego/F7/` (normally `~/.local/share/payback3/juego/F7/`) so personal files stay in the writable game directory.
+
 ## What it is, and what it is not
 
 - It is a **static, ahead-of-time recompilation**. The game's AArch64 machine code is translated to C++ once, on your computer, and compiled to a normal x86-64 library.
@@ -42,7 +48,7 @@ The files are not signed, so SmartScreen may show "Windows protected your PC". S
 the page above. `SHA256SUMS.txt` lists the checksums. GitHub Actions builds every release from this source
 ([workflow](.github/workflows/windows.yml)).
 
-Saved games, settings and caches are in `%LOCALAPPDATA%\payback3-up`. The uninstaller asks before deleting them.
+Saved games and caches are in `%LOCALAPPDATA%\payback3-up`. The uninstaller asks before deleting them. This branch keeps custom settings and music in `F7` beside `Payback 3 UP.exe`.
 
 ## How it works
 
@@ -224,7 +230,7 @@ so that a runtime-only update needs just a relink.
 | Map / pause | M / Esc | Back / Start |
 | Show all controls / release the mouse | F1 / hold left Alt | |
 
-Keys can be changed in the game (*Options > Controls*) or in `~/.config/payback3/port.toml`, which also sets the resolution, window mode, interface size, language and
+Keys can be changed in the game (*Options > Controls*) or in `F7/port.toml`, which also sets the resolution, window mode, interface size, language and
 mouse sensitivity. Every option is explained in the file, in Spanish.
 
 Keyboard and gamepad bindings have separate pages for on foot, ground vehicles, and aircraft. A key can serve a different action on each page, and the
@@ -257,7 +263,7 @@ Backups stay under the launcher's data directory in `respaldos/partidas/`. The l
 ### Vehicle radio
 
 In this branch, choose **F7 → Radio → Radio source → F7 folder** and use **Open F7 folder**. Place one or more supported tracks in
-`~/Payback 3 Radio` (inside your home folder). Subfolders work too. Select **Rescan music** or wait up to 30 seconds, then drive with music enabled.
+`F7/Radio/` in the game directory. Subfolders work too. Select **Rescan music** or wait up to 30 seconds, then drive with music enabled.
 F7 shares the source and volume with UP's audio options. Your existing library and station paths stay intact.
 
 Choose the source under *Options > Audio > Radio source*. **Game radio** is the default. **Local music** plays your library as a list and saves your
@@ -297,9 +303,7 @@ library, the BC7 cache, audio enabled and traces off. Options of the PowerShell 
 - `-Traza`: enable the `T*.txt` trace files in the output folder (slower and much larger).
 - `-LimpiarCache`: clear the cache and output folders before starting.
 
-Set `PB3_TOOLCHAIN` to your `llvm-mingw` folder if it is not in the launcher's default location. Data, cache,
-captures and `port.toml` are kept in `%LOCALAPPDATA%\payback3-win\`, outside the repository, with the same keys
-and sections as the Linux `port.toml`. The Windows launcher expects the APK contents already extracted and the
+Set `PB3_TOOLCHAIN` to your `llvm-mingw` folder if it is not in the launcher's default location. Data, cache and captures stay in `%LOCALAPPDATA%\payback3-win\`. The development launcher reads `F7/port.toml` in this checkout. The Windows launcher expects the APK contents already extracted and the
 game code generated; see [docs/PORT-WINDOWS.md](docs/PORT-WINDOWS.md).
 
 ## Common problems

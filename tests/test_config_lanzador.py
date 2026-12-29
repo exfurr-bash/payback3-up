@@ -27,7 +27,7 @@ class ConfigLanzador(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         home = Path(tmp.name)
-        self.ruta = home / "CONFIG/payback3/port.toml"
+        self.ruta = home / "DATA/payback3/juego/F7/port.toml"
         self.ruta.parent.mkdir(parents=True)
         self.respaldo = self.ruta.with_name("port.toml.bak")
         self.env = dict(os.environ, HOME=str(home), USERPROFILE=str(home),
@@ -47,6 +47,30 @@ class ConfigLanzador(unittest.TestCase):
 
     def guardar(self, revision, cambios):
         return self.protocolo("config-guardar", {"v": 1, "revision": revision, "cambios": cambios})
+
+    def test_f7_portable(self):
+        home = Path(self.env["HOME"])
+        launcher = home / "Jogo portátil" / "payback3-up"
+        launcher.parent.mkdir()
+        launcher.symlink_to(MOTOR)
+        old = home / "CONFIG/payback3"
+        old.mkdir(parents=True)
+        (old / "port.toml").write_bytes(ORIGINAL)
+        (old / "port.toml.f7").write_bytes(b"legacy")
+        (old / "radio-posicion.f7").write_bytes(b"track")
+        root = launcher.parent / "F7"
+        for expected in (b"legacy", b"changed"):
+            run = subprocess.run([launcher, "--lanzador-interno", "config-leer"], cwd=home, env=self.env,
+                                 capture_output=True, timeout=10)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            self.assertTrue((root / "Radio").is_dir())
+            self.assertEqual((root / "port.toml").read_bytes(), ORIGINAL)
+            self.assertEqual((root / "radio-posicion.f7").read_bytes(), b"track")
+            self.assertEqual((root / "port.toml.f7").read_bytes(), expected)
+            (root / "port.toml.f7").write_bytes(b"changed")
+        self.assertEqual((old / "port.toml.f7").read_bytes(), b"legacy")
+        self.assertFalse((home / "F7").exists())
+        self.assertFalse((home / "Payback 3 Radio").exists())
 
     def test_sin_cambios_y_respaldo(self):
         self.ruta.write_bytes(ORIGINAL)

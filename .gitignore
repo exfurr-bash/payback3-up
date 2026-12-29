@@ -48,6 +48,8 @@ compile_commands.json
 perf.data*
 core.*
 /port.toml
+# Private F7 settings, music, playback state and shader overlays
+/F7/
 
 # Ghidra and other reverse-engineering projects
 *.gpr

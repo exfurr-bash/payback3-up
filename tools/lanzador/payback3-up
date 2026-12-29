@@ -88,7 +88,44 @@ def xdg(var, defecto):
 
 DATOS, CACHE = xdg("XDG_DATA_HOME", ".local/share"), xdg("XDG_CACHE_HOME", ".cache")
 CONFIG, ESTADO = xdg("XDG_CONFIG_HOME", ".config"), xdg("XDG_STATE_HOME", ".local/state")
-PORT_TOML = os.path.join(CONFIG, "port.toml")
+
+
+def f7_directory():
+    # Keep the public launcher path. Resolving its symlink puts user files in
+    # the disposable package tree that scripts/build.sh recreates.
+    if ES_WINDOWS:
+        return Path(PREFIX).parent / "F7"   # <install>/motor/bin/payback3-up
+    launcher = Path(sys.argv[0]).absolute().parent
+    if launcher == Path(PREFIX, "bin"):
+        # A system installation cannot store user files under /usr/bin.
+        return Path(DATOS, "juego", "F7")
+    return launcher / "F7"
+
+
+PORT_TOML = os.environ.get("PB3_CONFIG") or str(f7_directory() / "port.toml")
+
+
+def prepare_f7_directory():
+    if os.environ.get("PB3_CONFIG"):
+        return  # Explicit test profiles must never import real preferences.
+    folder = Path(PORT_TOML).parent
+    (folder / "Radio").mkdir(parents=True, exist_ok=True)
+    if Path(PORT_TOML).exists():
+        return
+    # Seed a new installation without replacing existing user files. Publish
+    # port.toml last so an interrupted migration can resume on the next launch.
+    old = Path(CONFIG)
+    if not old.is_dir():
+        return
+    with configuracion.bloqueo(Path(PORT_TOML)):
+        for name in ("port.toml.f7", "radio-posicion", "radio-posicion.f7", "port.toml"):
+            source, dest = old / name, folder / name
+            if source.is_file() and not source.is_symlink() and not dest.exists():
+                with configuracion.temporal(dest, source.read_bytes(), 0o600) as tmp:
+                    if not dest.exists():
+                        tmp.replace(dest)
+
+
 PARTIDAS = os.path.join(DATOS, "partidas")
 VERSION_PORT = open(os.path.join(SHARE, "VERSION")).read().strip()
 SO_EN_APK = "lib/arm64-v8a/libpayback3.so"
@@ -1214,6 +1251,7 @@ def main(args):
                 apk = [a for a in args if not a.startswith("--")]
                 if any(a.startswith("--") and a != "--reconstruir" for a in args):
                     raise Fallo("Opción desconocida. Ver: payback3-up --ayuda")
+                prepare_f7_directory()
                 recuperar_extraccion()
                 ruta = apk[0] if apk else None
                 if not ruta and not juego_preparado()[1] and not importacion_pendiente():
@@ -1257,7 +1295,7 @@ if __name__ == "__main__":
                      "  cmake --build build-lanzador --parallel 3\n"
                      "En la terminal, usa payback3-up [APK o carpeta].")
         try:
-            os.execv(ventana, [str(ventana), "--motor", os.path.realpath(__file__), "--", *sys.argv[2:]])
+            os.execv(ventana, [str(ventana), "--motor", os.path.abspath(sys.argv[0]), "--", *sys.argv[2:]])
         except OSError as e:
             sys.exit(f"No se pudo abrir el lanzador gráfico. {e}\nEn la terminal, usa payback3-up [APK o carpeta].")
     sys.exit(main(sys.argv[1:]))

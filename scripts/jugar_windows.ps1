@@ -6,8 +6,8 @@
 #   .\scripts\jugar_windows.ps1 -Traza          (activa la traza T*.txt en OUT)
 #   .\scripts\jugar_windows.ps1 -LimpiarCache   (borra la cache de mips/BC7)
 #
-# Los datos de ejecucion (data, ext, cache, out y port.toml opcional) van a
-# %LOCALAPPDATA%\payback3-win. Nada de esto se guarda en el repositorio.
+# Los datos de ejecucion (data, ext, cache, y out) van a
+# %LOCALAPPDATA%\payback3-win. Los ajustes y la radio van a F7 junto al juego.
 
 param(
     [int]$Segundos = 86400,
@@ -52,7 +52,18 @@ if ($LimpiarCache) {
 }
 foreach ($d in $dirs.Values) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
 
-$env:PB3_CONFIG = Join-Path $run "port.toml"
+if (-not $env:PB3_CONFIG) {
+    $custom = Join-Path $root "F7"
+    New-Item -ItemType Directory -Force -Path (Join-Path $custom "Radio") | Out-Null
+    foreach ($name in @("port.toml", "port.toml.f7", "radio-posicion", "radio-posicion.f7")) {
+        $previous = Join-Path $run $name
+        $target = Join-Path $custom $name
+        if ((Test-Path -LiteralPath $previous -PathType Leaf) -and -not (Test-Path -LiteralPath $target)) {
+            Copy-Item -LiteralPath $previous -Destination $target
+        }
+    }
+    $env:PB3_CONFIG = Join-Path $custom "port.toml"
+}
 $env:PB3_DATA = $dirs.data
 $env:PB3_EXT = $dirs.ext
 $env:PB3_CACHE = $dirs.cache

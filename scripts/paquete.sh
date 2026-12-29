@@ -27,10 +27,10 @@ pon 644 runtime/recomp_rt.hpp usr/share/payback3-up/include/recomp_rt.hpp
 pon 644 "targets/$TARGET.meta" "usr/share/payback3-up/targets/$TARGET.meta"
 for f in apk meta; do pon 644 "tools/py/$f.py" "usr/share/payback3-up/py/$f.py"; done
 for f in protocolo configuracion mantenimiento accesos importar_adb; do pon 644 "tools/lanzador/$f.py" "usr/share/payback3-up/py/$f.py"; done
+pon 644 tools/lanzador/payback3-up.svg usr/share/payback3-up/payback3-up.svg
 qt=()
 if [ -x build-lanzador/pb3_lanzador ]; then
     qt=(--with qt)
-    pon 644 tools/lanzador/payback3-up.svg usr/share/payback3-up/payback3-up.svg
     pon 755 build-lanzador/pb3_lanzador usr/libexec/payback3-up/pb3_lanzador
     llvm-strip "$R/usr/libexec/payback3-up/pb3_lanzador"
     pon 644 paquete/payback3-up.desktop usr/share/applications/payback3-up.desktop

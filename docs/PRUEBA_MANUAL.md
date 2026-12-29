@@ -24,7 +24,7 @@ mal, adjunta `payback3-up --diagnostico` (lleva el final del último registro).
 |---|-----------|----------------|
 | 2.1 | Ve a Opciones > Controles > Teclado y ratón > A pie. Cambia "disparar" a F y "saltar" a J. Confirma los cambios. | El aviso muestra las asignaciones que se quitarán. Tras confirmar, el menú muestra F y J. |
 | 2.2 | Juega una misión a pie: pulsa F y J. | F dispara y J salta; el clic izquierdo y la barra espaciadora ya no lo hacen. |
-| 2.3 | Cierra el juego del todo y vuelve a abrirlo. | Las teclas siguen siendo F y J (se guardaron en `~/.config/payback3/port.toml`). |
+| 2.3 | Cierra el juego del todo y vuelve a abrirlo. | Las teclas siguen siendo F y J (se guardaron en `F7/port.toml`). |
 | 2.4 | En Opciones > Controles, elige restaurar los valores por defecto y confirma. | Funcionan otra vez las de antes. |
 | 2.5 | Asigna Espacio a Frenar en Vehículo terrestre. Consulta F1 a pie, en un vehículo terrestre y en una aeronave. | Espacio figura en Saltar, Frenar o Subir según el contexto. |
 | 2.6 | Entra en el vehículo con Espacio sostenido. Suelta y vuelve a pulsar Espacio. Sal del vehículo sin soltarlo. | El pedal queda libre al entrar. Al volver a pulsar se aplica el freno. Al salir, la tecla no provoca otro salto hasta pulsarla de nuevo. |

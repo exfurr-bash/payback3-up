@@ -92,7 +92,7 @@ def main():
     from Graphics.generate import compile_module
     data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share").resolve()
     assets = data / "payback3/juego" / VERSION / "assets"
-    dest = ROOT / "build-f7-shaders" / args.profile
+    dest = ROOT / "F7" / "Shaders" / args.profile
     if not assets.is_dir():
         parser.error("Prepare Payback 3 UP from your APKs first")
     packed = build((assets / "Shaders_SPIRV/Shaders.pack").read_bytes(), args.profile, compile_module)
