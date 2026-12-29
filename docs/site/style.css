@@ -102,6 +102,27 @@ footer .links{margin-top:0}
 footer p{margin-top:12px}
 .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#f9f3e7;color:#0d0e16;font-size:14px;font-weight:700;padding:13px 25px;box-shadow:0 4px 18px #08091152;border-radius:8px;z-index:4;width:max-content;max-width:90vw}
 .toast:empty{display:none}
+.release{display:grid;grid-template-columns:26% minmax(0,1fr);gap:5%;padding-top:10px}
+.stamp{align-self:start;position:sticky;top:26px}
+.stamp h3{font-size:clamp(17px,1.65vw,24px);line-height:1.4}
+.stamp span{display:block;margin-top:8px;font:600 14px/1.4 var(--mono);color:var(--gold)}
+.changes{margin:0;list-style:none;padding:0 0 0 30px;position:relative}
+.changes:before{content:"";position:absolute;left:4px;top:10px;bottom:0;width:1px;background:linear-gradient(var(--gold),#4a4240 14%,var(--line) 95%,transparent)}
+.changes li{position:relative;padding-bottom:26px}
+.changes li+li{border-top:1px solid var(--line);padding-top:26px}
+.changes li:last-child{padding-bottom:0}
+.changes li:before{position:absolute;left:-30px;margin-top:7px;content:"";width:7px;height:7px;border-radius:50%;border:1px solid #797785;background:#11121b}
+.changes li:first-child:before{background:var(--gold);border-color:var(--gold);box-shadow:0 0 0 5px #ffb63818}
+.change-head,.change-head a{display:flex;align-items:center;font:600 13px/1.4 var(--mono)}
+.change-head{justify-content:space-between;gap:12px}
+.change-head a{gap:6px;color:var(--muted);padding-block:4px}
+.change-head svg{width:14px;height:14px}
+.change-head a:hover{color:var(--gold)}
+.tag{display:inline-block;font-size:11px;letter-spacing:.9px;text-transform:uppercase;font-weight:700;padding:4px 8px;border-radius:5px;color:var(--gold);background:#ffb63817}
+.tag.added{color:#6ee6bf;background:#59ffc416}
+.tag.fixed{color:#b6acff;background:#9983ff22}
+.changes h4{margin:9px 0 6px;font-size:20px;line-height:1.35;letter-spacing:-.35px}
+.changes p{max-width:73ch;color:var(--muted);font-size:16px;line-height:1.6;text-wrap:pretty;overflow-wrap:anywhere}
 @media(min-width:1900px){.scene{background-size:auto 100%;background-position:calc(50% + 70px) bottom;mask-image:linear-gradient(to right,transparent,black 25%,black calc(50% + 770px),transparent calc(50% + 1000px))}}
 @media(max-width:1100px){
  .wrap{width:89%}.intro{width:46%}.intro p{max-width:390px}.hero .wrap{min-height:500px}.scene{background-position:52% 54%}
@@ -118,9 +139,13 @@ footer p{margin-top:12px}
  .split{grid-template-columns:.94fr 1.06fr}.switch button{padding-inline:13px}
 }
 @media(max-width:760px){
+ .release{grid-template-columns:minmax(0,1fr);gap:25px;padding-top:2px}.stamp{position:static;display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}.stamp span{font-size:12px;margin:0}
+ .changes{padding-left:22px}.changes li:before{left:-22px}.changes h4{font-size:18px}.changes p{font-size:15px}.changes li{padding-bottom:21px}.changes li+li{padding-top:21px}
+ #changelog .heading{border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:18px}
+
  .wrap{width:88%}.bar{height:auto;min-height:64px;position:relative;flex-wrap:wrap;gap:0;padding-top:14px}
  .actions{gap:15px}.repo{padding:6px;border:0}.brand img{width:36px}
- nav{width:100%;order:3;justify-content:center;gap:10%;padding-block:14px;font-size:14px}
+ nav{width:100%;order:3;justify-content:space-between;gap:8px;padding-block:14px;font-size:clamp(12px,3.5vw,14px)}
  .hero{display:flex;flex-direction:column-reverse}.hero .wrap{min-height:0}
  .scene{position:relative;margin-top:-12px;width:100%;height:clamp(255px,60vw,420px);background-size:143% auto;background-position:96% 73%;transform:none}
  .scene:after{background:linear-gradient(180deg,var(--bg),transparent 24%,transparent 84%,var(--bg))}

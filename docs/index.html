@@ -32,7 +32,7 @@
  <div class="wrap bar">
   <a class="brand" href="#top"><img src="site/mark.svg" alt="F7" width="40" height="30"><span>PAYBACK 3 <b>UP</b></span></a>
   <nav aria-label="Main" data-label="Navegação">
-    <a href="#features" data-pt="Recursos">Features</a><a href="#controls" data-pt="Controles">Controls</a><a href="#setup" data-pt="Instalação">Setup</a>
+    <a href="#features" data-pt="Recursos">Features</a><a href="#controls" data-pt="Controles">Controls</a><a href="#setup" data-pt="Instalação">Setup</a><a href="#changelog" data-pt="Histórico">Changelog</a>
   </nav>
   <div class="actions">
    <div class="languages" role="group" aria-label="Language" data-label="Idioma"><button type="button" data-lang="en" aria-pressed="true" aria-label="English">EN</button><span>/</span><button type="button" data-lang="pt" lang="pt-BR" aria-label="Português do Brasil" aria-pressed="false">PT</button></div>
@@ -134,6 +134,86 @@ scripts/build.sh</code></pre><button class="copy" aria-label="Copy commands" dat
    <li><h3 data-pt="Prepare o jogo">Prepare the game</h3><p data-pt="Instale o pacote gerado. Abra Payback 3 UP, selecione os APKs, clique em Prepare e, ao terminar, em Play.">Install your built package. Open Payback 3 UP, select your APKs, choose Prepare and then Play.</p></li>
   </ol>
   <p class="note" data-pt="A primeira preparação leva alguns minutos. O port funciona offline e reutiliza a compilação nas próximas partidas.">The first preparation takes several minutes. The port runs offline and reuses the compiled game on later launches.</p>
+ </section>
+ <section id="changelog" class="band" aria-labelledby="changes-title">
+  <div class="wrap section">
+   <div class="heading">
+    <h2 id="changes-title"><i></i><span data-pt="Histórico de mudanças">Changelog</span></h2>
+    <a class="text-link" href="https://github.com/exfurr-bash/payback3-up/commits/f7-3.0.6/"><span data-pt="Todos os commits">All commits</span><svg><use href="#external"/></svg></a>
+   </div>
+   <article class="release">
+    <div class="stamp">
+     <h3><time datetime="2026-12-28" data-pt="28 de dezembro de 2026">December 28, 2026</time></h3>
+     <span>F7 · v3.0.6</span>
+    </div>
+    <ul class="changes">
+     <li>
+      <div class="change-head">
+       <span class="tag changed" data-pt="Ajuste">Changed</span>
+       <a href="https://github.com/exfurr-bash/payback3-up/commit/a14e051e8ccc18024ddd077aa97a3c07d0c9c69d" aria-label="Commit a14e051">a14e051<svg><use href="#external"/></svg></a>
+      </div>
+      <h4 data-pt="Arquivos pessoais na pasta do jogo">Personal files now live in the game folder</h4>
+      <p data-pt="O F7 guarda ajustes, posição da rádio e perfis gráficos ao lado do lançador. Se usava a pasta antiga, mova suas faixas de ~/Payback 3 Radio para F7/Radio/ e selecione Atualizar musicas.">F7 keeps settings, radio bookmarks and shader profiles beside the launcher. If you used the old playlist, move your tracks from ~/Payback 3 Radio to F7/Radio/ and select Rescan music.</p>
+     </li>
+     <li>
+      <div class="change-head">
+       <span class="tag added" data-pt="Novo">Added</span>
+       <a href="https://github.com/exfurr-bash/payback3-up/commit/761fea55afc22f0e4619597e04d044bdd02681a4" aria-label="Commit 761fea5">761fea5<svg><use href="#external"/></svg></a>
+      </div>
+      <h4 data-pt="Rádio personalizada e anti-ragdoll">Custom radio and anti-ragdoll</h4>
+      <p data-pt="Ouça suas músicas nos veículos, troque de faixa e ajuste o volume pelo F7. Em Jogador, ative Anti-ragdoll para resistir a ejeções e quedas sem ativar a invencibilidade.">Play your files in vehicles and control the volume and track from F7. Turn on Anti-ragdoll in Player to resist ejections and knockdowns without enabling God mode.</p>
+     </li>
+     <li>
+      <div class="change-head">
+       <span class="tag fixed" data-pt="Correção">Fixed</span>
+       <a href="https://github.com/exfurr-bash/payback3-up/commit/7785163c4e8ecfb47862cbefa470b386b4e6819d" aria-label="Commit 7785163">7785163<svg><use href="#external"/></svg></a>
+      </div>
+      <h4 data-pt="Faca, granadas e explosivos remotos">Knife, grenades and remote explosives</h4>
+      <p data-pt="Sem espera para atirar agora preserva o breve tempo de preparação necessário para esses ataques.">No weapon delay now preserves the short wind-up these attacks need to work.</p>
+     </li>
+     <li>
+      <div class="change-head">
+       <span class="tag changed" data-pt="Ajuste">Changed</span>
+       <a href="https://github.com/exfurr-bash/payback3-up/commit/b279cab31967021e85e09d1394590f0db2c33c8e" aria-label="Commit b279cab">b279cab<svg><use href="#external"/></svg></a>
+      </div>
+      <h4 data-pt="Moedas infinitas do jogo ativadas por padrão">Native infinite coins by default</h4>
+      <p data-pt="O modo ilimitado do jogo evita as pausas automáticas em partidas locais. Você pode pausar manualmente e desligar a opção em Jogador.">Local play uses the built-in unlimited mode to prevent timed pauses. You can still pause manually and turn the option off in Player.</p>
+     </li>
+     <li>
+      <div class="change-head">
+       <span class="tag fixed" data-pt="Correção">Fixed</span>
+       <a href="https://github.com/exfurr-bash/payback3-up/commit/645c2a8eaae5d9baa455f9b8035ef8ce5103289e" aria-label="Commit 645c2a8">645c2a8<svg><use href="#external"/></svg></a>
+      </div>
+      <h4 data-pt="Armas e reposição de munição">Weapon and ammunition refills</h4>
+      <p data-pt="Dar todas as armas e Repor munição agora reconhecem uma variação do inventário que podia causar o erro “Ammo layout mismatch”.">Give all weapons and Refill owned weapons now handle an alternate inventory layout that could trigger “Ammo layout mismatch”.</p>
+     </li>
+     <li>
+      <div class="change-head">
+       <span class="tag fixed" data-pt="Correção">Fixed</span>
+       <a href="https://github.com/exfurr-bash/payback3-up/commit/ce06763b6143a17983d8db6eee3292bd95e50534" aria-label="Commit ce06763">ce06763<svg><use href="#external"/></svg></a>
+      </div>
+      <h4 data-pt="Menos recompilações no Linux">Fewer rebuilds on Linux</h4>
+      <p data-pt="Mudar as cores do terminal ou usar outro caminho para o mesmo compilador deixou de causar uma recompilação completa.">Changing terminal colors or using another path to the same compiler no longer triggers a full game rebuild.</p>
+     </li>
+     <li>
+      <div class="change-head">
+       <span class="tag fixed" data-pt="Correção">Fixed</span>
+       <a href="https://github.com/exfurr-bash/payback3-up/commit/f16940182346cf8c05a0ca939762718ba55fc5c8" aria-label="Commit f169401">f169401<svg><use href="#external"/></svg></a>
+      </div>
+      <h4 data-pt="Cura e reparo de veículos">Healing and vehicle repairs</h4>
+      <p data-pt="O F7 usa a vida atual e o maior valor observado para cada personagem ou veículo ao aplicar cura ou reparo.">F7 uses the current character’s or vehicle’s health and tracks its highest observed value when repairing or healing.</p>
+     </li>
+     <li>
+      <div class="change-head">
+       <span class="tag added" data-pt="Novo">Added</span>
+       <a href="https://github.com/exfurr-bash/payback3-up/commit/f408f1cd2df08ba1188b0f4531d60324e32eed75" aria-label="Commit f408f1c">f408f1c<svg><use href="#external"/></svg></a>
+      </div>
+      <h4 data-pt="Menu F7 para a versão 3.0.6 do Payback 3">F7 menu for Payback 3 version 3.0.6</h4>
+      <p data-pt="A primeira versão do F7 trouxe ajustes de jogador, veículo, câmera, gráficos e clima, com navegação por teclado e controle.">The first F7 build added player, vehicle, camera, graphics and weather controls, with keyboard and gamepad navigation.</p>
+     </li>
+    </ul>
+   </article>
+  </div>
  </section>
 </main>
 <footer><div class="wrap"><div><a href="#top" class="brand"><img src="site/mark.svg" width="34" height="25" alt="F7">PAYBACK 3 UP</a>
