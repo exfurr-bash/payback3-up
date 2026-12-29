@@ -10,6 +10,8 @@ Payback 3, the Android game, running natively on x86-64 Linux and Windows by rec
 
 Build from this checkout to use the [F7 mod menu](docs/F7.md) · [Português](docs/F7.md#português-brasil). Press **F7** or hold **Back / View** for half a second during play. **Infinite coins** starts enabled for local play. All other overrides start disabled. Use **Player → Anti-ragdoll** for impacts or **Radio → F7 folder** to play your music in a vehicle. The upstream downloads below contain the original port.
 
+For contributors, [the F7 integration notes](docs/F7-MOD-API.md) explain the current code boundaries, offline tests and proposed loader API. Run `scripts/check-f7.sh` to check the menu and target metadata without game files.
+
 ### Personal files
 
 The F7 launcher keeps your custom files in **`F7/` beside the launcher**. Add songs to `F7/Radio/`. Your controls and audio choices live in `F7/port.toml`, menu preferences in `F7/port.toml.f7` and optional lighting profiles in `F7/Shaders/`. The radio index and playback positions stay in the same F7 folder. Git ignores this directory.
