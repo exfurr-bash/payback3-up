@@ -6,6 +6,8 @@ Payback 3, the Android game, running natively on x86-64 Linux and Windows by rec
 
 ## F7 branch for 3.0.6
 
+The [UP 0.8.4 integration](https://github.com/exfurr-bash/payback3-up/tree/integration/up-0.8.4-f7) is experimental. It has been tested in-game on Linux. Windows testing is still pending. Both branches use Payback 3 **3.0.6** and build F7 into the port.
+
 [Visit the F7 website](https://exfurr-bash.github.io/payback3-up/) · [Controls](https://exfurr-bash.github.io/payback3-up/#controls) · [Setup](https://exfurr-bash.github.io/payback3-up/#setup) · [Changelog](https://exfurr-bash.github.io/payback3-up/#changelog)
 
 Build from this checkout to use the [F7 mod menu](docs/F7.md) · [Português](docs/F7.md#português-brasil). Press **F7** or hold **Back / View** for half a second during play. **Infinite coins** starts enabled for local play. All other overrides start disabled. Use **Player → Anti-ragdoll** for impacts or **Radio → F7 folder** to play your music in a vehicle. The upstream downloads below contain the original port.
