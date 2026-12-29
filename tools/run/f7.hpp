@@ -121,6 +121,25 @@ inline constexpr float sticks[] = {1.f, 1.4f, 1.9f, .6f};
 inline constexpr float walking[] = {1.f, 1.5f, 2.f, .5f};
 inline constexpr float engines[] = {0.f, .5f, 1.f, 1.5f};
 
+// The first three profile formats are positional. Preserve their order even
+// when moving a menu row. UP owns the radio settings in port.toml.
+inline constexpr std::array profile_v3{
+    health, heal, protection, speed, ammo, refill, arsenal, recover, lethal, cooldown, anti_ragdoll, coins,
+    repair, engine, brake, keep_angle, center, sensitivity, invert,
+    quality, shadows, reflections, lamps, fog, tracing, hdr,
+    weather, daylight, event, start_event, tornado, natural, diagnostics, language, reset, close
+};
+static_assert([] {
+    std::array<bool, count> seen{};
+    for (Option row : profile_v3) {
+        if (seen[row] || radio_row(row)) return false;
+        seen[row] = true;
+    }
+    for (int i = 0; i < count; ++i)
+        if (entries[i].last && !seen[i]) return false;
+    return true;
+}(), "Add a new profile version for new persistent options. Keep the V3 layout intact.");
+
 struct State {
     static constexpr std::array<int, count> defaults() {
         std::array<int, count> values{};
@@ -193,9 +212,9 @@ struct State {
         std::string tag;
         if (!(in >> tag) || (tag != "F7-UP-1" && tag != "F7-UP-2" && tag != "F7-UP-3")) return false;
         auto values = defaults();
-        for (int i = 0; i < count; i++) {
+        for (Option i : profile_v3) {
             if (tag == "F7-UP-1" && i == coins) continue;
-            if ((tag != "F7-UP-3" && i == anti_ragdoll) || radio_row(i)) continue;
+            if (tag != "F7-UP-3" && i == anti_ragdoll) continue;
             if (!(in >> values[i]) || values[i] < 0 || values[i] > entries[i].last) return false;
         }
         settings = values;
@@ -203,8 +222,7 @@ struct State {
     }
     void save(std::ostream& out) const {
         out << "F7-UP-3";
-        for (int i = 0; i < count; ++i)
-            if (!radio_row(i)) out << " " << settings[i];
+        for (Option i : profile_v3) out << " " << settings[i];
         out << "\n";
     }
 };

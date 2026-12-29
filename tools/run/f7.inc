@@ -7,13 +7,14 @@ struct F7Session {
     f7::Events events;
     uint64_t storm_until = 0;
     uint64_t pulse = 0, boost_log = 0, fall_log = 0;
-    uint64_t center_until = 0, actor = 0, generation = 0, requested = 0, until = 0, back_since = 0, notice_until = 0;
+    uint64_t center_until = 0, actor = 0, generation = 0, requested = 0, until = 0, notice_until = 0;
     Mode mode = NONE;
     int hp_peak = 0, coin_log = -1;
     f7::Option command = f7::count;
     std::string notice;
     std::optional<f7::Graphics> original;
-    bool update_graphics = false, center = false, back_down = false;
+    bool update_graphics = false, center = false;
+    f7::BackButton back;
     std::string config;
 } f7s;
 
@@ -43,7 +44,7 @@ void f7_save() {
 }
 void f7_close() {
     f7s.ui.open = false;
-    f7s.back_down = false;
+    f7s.back.cancel();
     clear_context_input();
 }
 void f7_open() {
@@ -104,13 +105,19 @@ void f7_select(f7::Option option, int direction) {
     f7s.requested = f7s.generation;
     f7s.until = SDL_GetTicks() + 1200;
 }
+bool f7_input_blocked() {
+    return !g_input_focused || !f7s.actor || no_control() || kb_visible() || g_trade || g_map || drop_panel() ||
+           g_capture.dev >= 0 || g_binding_prompt.active();
+}
+void f7_cancel_input() {
+    if (f7s.ui.open) f7_close();
+    else f7s.back.cancel();
+}
 bool f7_event(const Ev& e) {
     std::lock_guard<std::recursive_mutex> lock(g_in_mu);
     auto& s = f7s.ui;
-    if (!g_input_focused || !f7s.actor || no_control() || kb_visible() || g_trade || g_map || drop_panel() || g_capture.dev >= 0 ||
-        g_binding_prompt.active()) {
-        if (s.open) f7_close();
-        f7s.back_down = false;
+    if (f7_input_blocked()) {
+        f7_cancel_input();
         return false;
     }
     const bool key = e.type == Ev::KEY, pad = e.type == Ev::PAD;
@@ -129,20 +136,16 @@ bool f7_event(const Ev& e) {
     }
     if (pad && e.name == "back") {
         if (e.down) {
-            if (s.open)
-                f7_close();
-            else {
-                f7s.back_down = true;
-                f7s.back_since = SDL_GetTicks();
+            if (s.open) f7_close();
+            else f7s.back.press(SDL_GetTicks());
+        } else {
+            const auto result = f7s.back.poll(SDL_GetTicks(), true);
+            if (result == f7::BackButton::hold) f7_open();
+            if (result == f7::BackButton::tap) {
+                // Forward a short press through the existing, remappable input path.
+                action_event({Ev::PAD, 0, 1, 0, 0, "back"});
+                action_event(e);
             }
-        } else if (std::exchange(f7s.back_down, false)) {
-            if (SDL_GetTicks() - f7s.back_since >= 500) {
-                f7_open();
-                return true;
-            }
-            // Forward a short press through the existing, remappable input path.
-            action_event({Ev::PAD, 0, 1, 0, 0, "back"});
-            action_event(e);
         }
         return true;
     }
@@ -166,52 +169,23 @@ bool f7_event(const Ev& e) {
         return true;
     }
     if (!g_wait_release.insert(src).second) return true;
-    const auto& k = e.name;
-    if (k == "Escape" || k == "b" || k == "start")
-        f7_close();
-    else if (k == "Up" || k == "dpup" || k == "Wheel Up")
-        s.next_row(-1);
-    else if (k == "Down" || k == "dpdown" || k == "Wheel Down")
-        s.next_row(1);
-    else if (k == "Left" || k == "dpleft" || k == "leftshoulder")
-        s.next_page(-1);
-    else if (k == "Right" || k == "dpright" || k == "rightshoulder" || k == "Tab")
-        s.next_page(1);
-    else if (k == "Return" || k == "Keypad Enter" || k == "Space" || k == "a" || k == "Mouse Left")
-        f7_select((f7::Option)s.row, 1);
-    else if ((k == "Backspace" || k == "x") && (f7::entries[s.row].last || s.row == f7::radio_source || s.row == f7::radio_volume))
-        f7_select((f7::Option)s.row, -1);
+    switch (f7::navigate(s, e.name)) {
+    case f7::Navigation::close: f7_close(); break;
+    case f7::Navigation::apply: f7_select(static_cast<f7::Option>(s.row), 1); break;
+    case f7::Navigation::previous: f7_select(static_cast<f7::Option>(s.row), -1); break;
+    case f7::Navigation::none: break;
+    }
     return true;
 }
 void f7_draw(rt::Ctx* c) {
     std::lock_guard<std::recursive_mutex> lock(g_in_mu);
-    const auto& s = f7s.ui;
     if (g_preview || no_control()) return;
-    if (!s.open) {
-        if (SDL_GetTicks() < f7s.notice_until) draw_help_lines(c, {{"F7", f7s.notice}}, 1);
-        return;
-    }
-    HelpLines lines;
-    lines.emplace_back("F7   " + std::to_string(s.page + 1) + "/" + std::to_string(f7::page_count),
-                       f7::titles[s.page][s.value(f7::language)]);
-    for (int i = f7::pages[s.page]; i < f7::pages[s.page + 1]; i++) {
-        const auto& item = f7::entries[i];
-        std::string prefix = i == s.row ? ">  " : "    ";
-        std::string text = s.tr(item.en, item.pt);
-        if (i == f7::heal && f7s.mode != FOOT) text = s.tr("Repair now", "Reparar agora");
-        lines.emplace_back(prefix + text, f7::radio_row(i) ? f7_radio_label((f7::Option)i) : s.label((f7::Option)i));
-    }
-    if (f7::radio_row(s.row)) f7_radio_status(lines);
-    if (f7s.events.active && s.row >= f7::weather && s.row < f7::diagnostics) {
-        const auto elapsed = SDL_GetTicks() - f7s.events.since;
-        const auto duration = f7::durations[f7s.events.active];
-        if (elapsed < duration)
-            lines.emplace_back(s.tr("Event remaining", "Tempo restante"), std::to_string((duration - elapsed + 999) / 1000) + " s");
-    }
-    if (SDL_GetTicks() < f7s.notice_until) lines.emplace_back(f7s.notice, "");
-    lines.emplace_back(s.tr("Left/right: page", "Esq/dir: pagina"), "A / Enter");
-    lines.emplace_back(s.tr("Close", "Fechar"), "B / Esc");
-    draw_help_lines(c, lines, 1);
+    const auto& s = f7s.ui;
+    const auto now = SDL_GetTicks();
+    const auto notice = now < f7s.notice_until ? std::string_view(f7s.notice) : std::string_view{};
+    const auto radio = s.open && f7::radio_row(s.row) ? f7_radio_view(true) : f7::RadioView{};
+    const auto lines = f7::menu_lines(s, f7s.mode == FOOT, f7s.events, now, notice, radio);
+    if (!lines.empty()) draw_help_lines(c, lines, 1);
 }
 
 // Overrides are reversible and written only when requested. Never touch the
@@ -303,12 +277,13 @@ void f7_begin(rt::Ctx* c, Mode mode, uint64_t obj) {
         f7s.boost.reset();
         f7s.center = false;
         f7s.center_until = 0;
-        if (s.open) f7_close();
-        f7s.back_down = false;
+        f7_cancel_input();
+    }
+    if (s.open || f7s.back.since) {
+        if (f7_input_blocked()) f7_cancel_input();
+        else if (f7s.back.poll(SDL_GetTicks(), false) == f7::BackButton::hold) f7_open();
     }
     if (!obj || !g_input_focused) return;
-    if (s.open && (g_trade || g_map || drop_panel() || kb_visible())) f7_close();
-    if (f7s.back_down && SDL_GetTicks() - f7s.back_since >= 500) f7_open();
     f7_graphics();
     const auto cmd = std::exchange(f7s.command, count);
     const bool valid = cmd != count && SDL_GetTicks() <= f7s.until && f7s.requested == f7s.generation;

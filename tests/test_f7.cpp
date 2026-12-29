@@ -1,6 +1,6 @@
 // Exercise the same event and simulation handlers as the port, without SDL,
 // game code, a display or a save. The guest here is a checked byte buffer.
-#include "f7.hpp"
+#include "f7_menu.hpp"
 #include "target.hpp"
 #include "radio/guest.hpp"
 #include "radio/player.hpp"
@@ -116,6 +116,11 @@ int ask(rt::Ctx*, uint64_t fn, uint64_t, uint64_t slot) {
 #include "f7.inc"
 #include "f7_hooks.inc"
 
+// Compile every adapter against the same signature the translated game expects.
+#define F7_HOOK(name, ...) [[maybe_unused]] bool (*const hook_##name)(rt::Ctx*) = __VA_ARGS__;
+#include "f7_bindings.inc"
+#undef F7_HOOK
+
 bool allow_storm = false;
 void rt::call(Ctx* c, uint64_t address) {
     if (address == g::fnF7Sky) {
@@ -223,6 +228,16 @@ void controls() {
     f7_begin(nullptr, FOOT, actor);
     CHECK(event(Ev::PAD, "back", 0));
     CHECK(taps.size() == 2 && f7s.ui.open);
+    key("F7");
+    CHECK(event(Ev::PAD, "back", 1));
+    clock_ms += 550;
+    g_map = true;
+    f7_begin(nullptr, FOOT, actor);
+    g_map = false;
+    CHECK(event(Ev::PAD, "back", 0) && !f7s.ui.open && taps.size() == 2);
+    CHECK(event(Ev::PAD, "back", 1));
+    clock_ms += 500;
+    CHECK(event(Ev::PAD, "back", 0) && f7s.ui.open && taps.size() == 2);
     key("Up");
     CHECK(f7s.ui.row == f7::coins && f7s.ui.value(f7::coins));
     key("Return");
@@ -268,6 +283,7 @@ void options() {
     t.change(f7::anti_ragdoll, 1);
     std::stringstream saved;
     t.save(saved);
+    CHECK(saved.str() == "F7-UP-3 0 0 1 2 1 0 0 0 0 1 1 0 1 3 0 0 0 0 0 3 3 3 2 2 2 2 0 0 0 0 0 0 1 1 0 0\n");
     CHECK(s.load(saved) && s.settings == t.settings && !s.value(f7::coins));
     s.change(f7::reset, 1);
     CHECK(s.settings == f7::State{}.settings && s.value(f7::coins));
@@ -517,6 +533,9 @@ void anti_ragdoll() {
     CHECK(!f7_prevent_fall(actor, false));
     f7_select(f7::anti_ragdoll, 1);
     CHECK(f7_prevent_fall(actor, false) && !f7_protected(actor));
+    rt::Ctx impact{};
+    impact.x[23] = actor;
+    CHECK(hook_f7_fall_spray(&impact) && !hook_f7_fall_driver(&impact));
     CHECK(!f7_prevent_fall(actor + 1, false) && !f7_prevent_fall(actor, true));
     paused = true;
     CHECK(!f7_prevent_fall(actor, false));
@@ -528,6 +547,8 @@ void anti_ragdoll() {
     CHECK(!f7_prevent_fall(actor, false));
     f7_begin(nullptr, DRIVE, actor);
     CHECK(f7_prevent_fall(actor, true) && !f7_prevent_fall(actor, false));
+    impact.x[19] = actor;
+    CHECK(hook_f7_fall_driver(&impact) && !hook_f7_fall_spray(&impact));
     rt::st<int16_t>(actor + g::oF7HP, 0);
     CHECK(!f7_prevent_fall(actor, true));
     f7_select(f7::anti_ragdoll, 1);
@@ -554,10 +575,25 @@ void radio_controls() {
     using C = radio::Command;
     CHECK((radio::commands == std::vector{C::previous, C::next, C::toggle}));
     HelpLines lines;
-    f7_radio_status(lines);
+    radio_status(lines, f7s.ui, f7_radio_view(true));
     CHECK(lines.at(1).second == "2" && lines.back().second == "demo");
     f7_select(radio_source, -1);
     CHECK(radio::selected == radio::Source::game);
+    // UP's own audio menu can change both settings between F7 frames.
+    g_cfg.radio.source = radio::Source::local;
+    g_cfg.radio.volume = 40;
+    f7s.ui.open = true;
+    f7s.ui.next_page(3);
+    f7_draw(nullptr);
+    CHECK(drawn.at(1).second == "Local music" && drawn.at(4).second == "40%");
+    f7_select(radio_volume, 1);
+    CHECK(g_music_volume == 50 && radio::volume == 50 && radio::selected == radio::Source::local);
+    f7_select(radio_source, 1);
+    CHECK(radio::selected == radio::Source::stations);
+    f7_select(radio_previous, 1);
+    CHECK(radio::commands.size() == 3);
+    f7_select(radio_next, 1);
+    CHECK(radio::commands.size() == 4 && radio::commands.back() == C::next);
 }
 } // namespace
 } // namespace host

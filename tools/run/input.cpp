@@ -15,7 +15,7 @@
 // último "espera" cumplido. Formato en docs/GUION.md.
 #include <fcntl.h>
 #include <fstream>
-#include "f7.hpp"
+#include "f7_menu.hpp"
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -42,18 +42,9 @@
 #include "rt_host.hpp"
 
 // Puntos de enganche en el código del juego ([enganches] de targets/<versión>.toml); los define recomp/all/table.cpp, en generated/<versión>/.
-using CoinHook = bool (*)(rt::Ctx*);
-extern bool (*hook_f7_fall_collision)(rt::Ctx*), (*hook_f7_fall_projectile)(rt::Ctx*), (*hook_f7_fall_spray)(rt::Ctx*),
-    (*hook_f7_fall_stun)(rt::Ctx*), (*hook_f7_fall_blast)(rt::Ctx*), (*hook_f7_fall_driver)(rt::Ctx*);
-extern CoinHook hook_f7_coin_check, hook_f7_coin_pending, hook_f7_coin_overlay, hook_f7_coin_prompt, hook_f7_coin_display,
-    hook_f7_coin_countdown, hook_f7_coin_menu, hook_f7_coin_tick, hook_f7_coin_prompt_a, hook_f7_coin_prompt_b, hook_f7_coin_prompt_c,
-    hook_f7_coin_details, hook_f7_coin_hud, hook_f7_coin_available, hook_f7_coin_shortfall, hook_f7_coin_cost, hook_f7_coin_balance,
-    hook_f7_coin_pause_a, hook_f7_coin_pause_b, hook_f7_coin_list, hook_f7_coin_price_a, hook_f7_coin_price_b, hook_f7_coin_spend,
-    hook_f7_coin_reward;
-extern bool (*hook_f7_sky)(rt::Ctx*), (*hook_f7_forecast)(rt::Ctx*), (*hook_f7_rain)(rt::Ctx*),
-    (*hook_f7_storm)(rt::Ctx*), (*hook_f7_storm_gate)(rt::Ctx*), (*hook_f7_storm_weather)(rt::Ctx*),
-    (*hook_f7_impact_a)(rt::Ctx*), (*hook_f7_impact_b)(rt::Ctx*), (*hook_f7_impact_c)(rt::Ctx*), (*hook_f7_impact_d)(rt::Ctx*),
-    (*hook_f7_explosion)(rt::Ctx*), (*hook_f7_shot_a)(rt::Ctx*), (*hook_f7_shot_b)(rt::Ctx*);
+#define F7_HOOK(name, ...) extern bool (*hook_##name)(rt::Ctx*);
+#include "f7_bindings.inc"
+#undef F7_HOOK
 extern bool (*hook_ctl_begin)(rt::Ctx*), (*hook_ctl_look)(rt::Ctx*), (*hook_ctl_camera)(rt::Ctx*), (*hook_ctl_walk)(rt::Ctx*),
     (*hook_ctl_end)(rt::Ctx*), (*hook_ctl_tap)(rt::Ctx*), (*hook_ctl_hold)(rt::Ctx*), (*hook_ctl_seat)(rt::Ctx*), (*hook_ctl_hud)(rt::Ctx*),
     (*hook_ctl_siren_a)(rt::Ctx*), (*hook_ctl_siren_b)(rt::Ctx*),
@@ -1499,30 +1490,9 @@ void input_init(const Config& cfg, SDL_Window* win, const std::string& out) {
     g_out = out;
     motion_methods();
     keyboard_methods();
-    hook_f7_fall_collision = [](rt::Ctx* c) { return f7_prevent_fall(c->x[19], false); };
-    hook_f7_fall_projectile = [](rt::Ctx* c) { return f7_prevent_fall(c->x[20], false); };
-    hook_f7_fall_spray = hook_f7_fall_stun = [](rt::Ctx* c) { return f7_prevent_fall(c->x[23], false); };
-    hook_f7_fall_blast = [](rt::Ctx* c) { return f7_prevent_fall(c->x[22], false); };
-    hook_f7_fall_driver = [](rt::Ctx* c) { return f7_prevent_fall(c->x[19], true); };
-    hook_f7_coin_tick = f7_coin<8, true>;
-    hook_f7_coin_prompt_a = hook_f7_coin_prompt_b = hook_f7_coin_prompt_c = hook_f7_coin_details = f7_coin<8>;
-    hook_f7_coin_hud = hook_f7_coin_available = hook_f7_coin_shortfall = hook_f7_coin_cost = hook_f7_coin_balance = f7_coin<8>;
-    hook_f7_coin_pause_a = hook_f7_coin_pause_b = hook_f7_coin_list = f7_coin<8>;
-    hook_f7_coin_price_a = hook_f7_coin_price_b = hook_f7_coin_spend = f7_coin<8>;
-    hook_f7_coin_check = hook_f7_coin_pending = hook_f7_coin_overlay = hook_f7_coin_prompt = f7_coin<9>;
-    hook_f7_coin_display = hook_f7_coin_countdown = hook_f7_coin_menu = f7_coin<9>;
-    hook_f7_coin_reward = f7_coin<12>;
-    hook_f7_sky = f7_sky;
-    hook_f7_forecast = f7_forecast;
-    hook_f7_rain = f7_rain;
-    hook_f7_storm = f7_storm;
-    hook_f7_storm_gate = f7_storm_gate;
-    hook_f7_storm_weather = f7_storm_weather;
-    hook_f7_impact_a = hook_f7_impact_d = [](rt::Ctx* c) { return f7_impact(c, true); };
-    hook_f7_impact_b = hook_f7_impact_c = [](rt::Ctx* c) { return f7_impact(c, false); };
-    hook_f7_explosion = f7_explosion;
-    hook_f7_shot_a = [](rt::Ctx* c) { return f7_shot(c, true); };
-    hook_f7_shot_b = [](rt::Ctx* c) { return f7_shot(c, false); };
+#define F7_HOOK(name, ...) hook_##name = __VA_ARGS__;
+#include "f7_bindings.inc"
+#undef F7_HOOK
     hook_ctl_begin = ctl_begin, hook_ctl_look = ctl_look, hook_ctl_camera = ctl_camera, hook_ctl_walk = ctl_walk;
     hook_view_foot = [](rt::Ctx* c) { return change_view(c, g::kViewFoot); };
     hook_view_seat = [](rt::Ctx* c) { return change_view(c, c->x[8] == rt::g_base + g::kViewVehicle ? g::kViewVehicle : g::kViewFoot); };
@@ -1658,9 +1628,8 @@ void input_focus(bool on, bool scripted) {
     std::lock_guard<std::recursive_mutex> l(g_in_mu);
     g_input_focused = on;
     if (on) return;
-    f7s.back_down = false;
+    f7_cancel_input();
     f7s.command = f7::count;
-    if (f7s.ui.open) f7_close();
     sync_photo_mode();
     if (g_photo.active) clear_context_input();
     // Un gatillo retenido puede seguir enviando valores al recuperar el foco.
