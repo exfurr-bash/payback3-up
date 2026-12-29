@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 547 201" fill-rule="evenodd">
+<title>Payback 3 — F7 Edition</title>
+<defs>
+ <path id="p" d="M0 96V0h48l10 10v42L47 64H23v32ZM23 19v26h12V19Z"/>
+ <path id="a" d="M0 96 15 0h37l13 96H42l-2-19H25l-2 19ZM27 58h11l-5-41Z"/>
+ <path id="y" d="M0 0h24l9 37L41 0h23L44 61v35H21V61Z"/>
+ <path id="b" d="M0 96V0h48l10 10v28l-8 9 9 9v29L48 96ZM23 18v20h12V18Zm0 38v21h12V56Z"/>
+ <path id="c" d="M12 0h36l11 11v25H36V20H23v56h13V60h23v25L48 96H11L0 85V12Z"/>
+ <path id="k" d="M0 0h23v37L38 0h25L42 46l21 50H37L23 56v40H0Z"/>
+ <path id="three" d="M0 0h48l10 10v28l-9 9 10 9v29L48 96H0V76h35V57H10V38h25V20H0Z"/>
+ <path id="f" d="M0 96V0h54v20H23v20h26v20H23v36Z"/>
+ <path id="seven" d="M0 0h56v20L32 96H7l25-76H0Z"/>
+ <path id="e" d="M0 0h53v20H23v18h25v19H23v19h30v20H0Z"/>
+ <path id="d" d="M0 0h45l14 14v68L45 96H0Zm23 20v56h13V20Z"/>
+ <path id="i" d="M0 0h23v96H0Z"/>
+ <path id="t" d="M0 0h58v20H41v76H17V20H0Z"/>
+ <path id="o" d="M11 0h38l11 11v74L49 96H11L0 85V11Zm12 20v56h14V20Z"/>
+ <path id="n" d="M0 0h22l19 47V0h21v96H40L21 49v47H0Z"/>
+</defs>
+<g transform="translate(18 0) skewX(-10)" fill="#fff9ec">
+<use href="#p"/><use href="#a" x="59"/><use href="#y" x="120"/><use href="#b" x="188"/><use href="#a" x="250"/><use href="#c" x="319"/><use href="#k" x="384"/><use href="#three" x="469"/>
+</g>
+<g transform="translate(18 105) skewX(-10) scale(1.035 1)" fill="#ffb638">
+<use href="#f"/><use href="#seven" x="58"/><use href="#e" x="138"/><use href="#d" x="197"/><use href="#i" x="262"/><use href="#t" x="290"/><use href="#i" x="353"/><use href="#o" x="382"/><use href="#n" x="448"/>
+</g></svg>

@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Payback 3 UP · F7 Edition</title>
+  <meta name="description" content="An unofficial PC port with the F7 mod menu for Payback 3 version 3.0.6. Explore controls, custom radio and setup for Linux and Windows.">
+  <meta name="theme-color" content="#0c0d14">
+  <link rel="icon" href="site/mark.svg" type="image/svg+xml">
+  <link rel="preload" as="image" href="site/coast.svg">
+  <link rel="stylesheet" href="site/style.css">
+  <script src="site/app.js" defer></script>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+  <symbol id="external" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+  <symbol id="github" viewBox="0 0 24 24"><path d="M8 21v-3c-4 .9-4-2-5-2.5M16 21v-3.6c0-1-.3-1.8-1-2.2 4.1-.5 6-2.3 6-6.1 0-1.4-.5-2.4-1.5-3.4.2-.7.4-2.3-.2-3.7-1.7 0-3.3 1-4.3 1.7a13 13 0 0 0-6 0C8 3 6.4 2 4.7 2c-.6 1.4-.4 3-.2 3.7C3.5 6.7 3 7.7 3 9.1c0 3.8 1.9 5.6 6 6.1-.7.5-1 1.3-1 2.2"/></symbol>
+  <symbol id="copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M15 6V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h1"/></symbol>
+  <symbol id="gamepad" viewBox="0 0 24 24"><path d="M6 6h12c2 0 3 3 4 10 0 4-3 4-5 1l-1-1H8l-1 1c-2 3-5 3-5-1C3 9 4 6 6 6Z"/><path d="M6 11h4m-2-2v4m7-1h.1M18 10h.1"/></symbol>
+  <symbol id="keys" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 12h.01M10 12h.01M14 12h.01M18 12h.01M8 15h8"/></symbol>
+  <symbol id="radio" viewBox="0 0 32 32"><path d="m5 10 20-7M4 15h24"/><rect x="3" y="10" width="26" height="18" rx="3"/><circle cx="11" cy="21.5" r="3.5"/><path d="M19 20h6m-6 4h4M20 12v2"/></symbol>
+  <symbol id="shield" viewBox="0 0 32 32"><path d="M16 3c4 3 8 4 12 5 0 10-2 16-12 21C6 24 4 18 4 8c4-1 8-2 12-5Z"/><path d="M17 9l-6 8h5l-1 6 6-9h-5Z"/></symbol>
+  <symbol id="car" viewBox="0 0 32 32"><path d="M5 14 8 7q1-2 4-2h8q3 0 4 2l3 7m-22 0h22l2 3v8H3v-8Zm2 11v3m18-3v3M3 12l2 2m24-2-2 2M7 19l4 1m10 0 4-1m-11 3h4"/></symbol>
+  <symbol id="sky" viewBox="0 0 32 32"><path d="M12 24H8a6 6 0 0 1 0-12 9 9 0 0 1 17-1 7 7 0 0 1 0 13h-3"/><path d="m18 13-6 8h6l-3 8 8-10h-7Z"/></symbol>
+  <symbol id="player" viewBox="0 0 32 32"><circle cx="16" cy="10" r="6"/><path d="M5 28v-2a8 8 0 0 1 8-7h6q7 0 8 7v2ZM13 22l3 3 3-3"/></symbol>
+  <symbol id="graphics" viewBox="0 0 32 32"><rect x="3" y="5" width="26" height="18" rx="2"/><path d="m5 21 8-9 6 7 4-4 5 6M16 23v5m-6 0h12"/><circle cx="22" cy="10" r="2"/></symbol>
+</svg>
+<a class="skip" href="#content" data-pt="Ir ao conteúdo">Skip to content</a>
+<header id="top">
+ <div class="wrap bar">
+  <a class="brand" href="#top"><img src="site/mark.svg" alt="F7" width="40" height="30"><span>PAYBACK 3 <b>UP</b></span></a>
+  <nav aria-label="Main" data-label="Navegação">
+    <a href="#features" data-pt="Recursos">Features</a><a href="#controls" data-pt="Controles">Controls</a><a href="#setup" data-pt="Instalação">Setup</a>
+  </nav>
+  <div class="actions">
+   <div class="languages" role="group" aria-label="Language" data-label="Idioma"><button type="button" data-lang="en" aria-pressed="true" aria-label="English">EN</button><span>/</span><button type="button" data-lang="pt" lang="pt-BR" aria-label="Português do Brasil" aria-pressed="false">PT</button></div>
+   <a class="repo" href="https://github.com/exfurr-bash/payback3-up/tree/f7-3.0.6" aria-label="GitHub"><svg><use href="#github"/></svg><span>GitHub</span><svg class="out"><use href="#external"/></svg></a>
+  </div>
+ </div>
+</header>
+<main id="content">
+ <section class="hero" aria-labelledby="title">
+  <div class="scene"></div>
+  <div class="wrap">
+   <div class="intro">
+    <div class="eyebrow"><i></i><span data-pt="Port não oficial para PC">Unofficial PC port</span><b>3.0.6</b></div>
+    <h1 id="title"><img src="site/title.svg" width="547" height="201" alt="Payback 3 F7 Edition"></h1>
+    <p data-pt="Jogue sua cópia do Android no Linux ou Windows. Abra o menu F7 para ajustar os veículos, mudar o clima e ouvir suas músicas.">Play your Android copy on Linux or Windows. Open the F7 menu to tune your ride, change the weather and play your own music.</p>
+    <div class="buttons"><a class="button primary" href="#setup"><span data-pt="Como instalar">Get started</span><svg><use href="#arrow"/></svg></a>
+     <a class="button secondary" href="https://github.com/exfurr-bash/payback3-up/archive/refs/heads/f7-3.0.6.zip"><svg><use href="#download"/></svg><span data-pt="Código em ZIP">Source ZIP</span></a></div>
+    <small data-pt="Você precisa dos seus APKs da versão 3.0.6. O jogo não está incluído.">Requires your own 3.0.6 APKs. Game files are not included.</small>
+   </div>
+  </div>
+ </section>
+ <section class="wrap section" id="features">
+  <div class="heading"><h2><i></i><span data-pt="Dentro do F7">Inside F7</span></h2>
+   <a class="text-link" id="guide" href="https://github.com/exfurr-bash/payback3-up/blob/f7-3.0.6/docs/F7.md"><span data-pt="Guia completo">Full menu guide</span><svg><use href="#external"/></svg></a></div>
+  <div class="cards">
+   <details><summary><svg><use href="#radio"/></svg><strong data-pt="Rádio personalizada">Custom radio</strong><span data-pt="Ouça suas músicas enquanto dirige.">Drive to a playlist from your own files.</span></summary>
+    <div><p data-pt="Em Radio → Fonte do radio, selecione Pasta F7. Abra a pasta pelo menu e adicione arquivos MP3, FLAC, WAV, Ogg Vorbis ou Opus.">In Radio → Radio source, select F7 folder. Open the folder from the menu and add MP3, FLAC, WAV, Ogg Vorbis or Opus files.</p><code>~/Payback 3 Radio</code><p data-pt="Selecione Atualizar musicas ou espere 30 segundos. Entre em um veículo com a música ligada. Toque em R ou no direcional para baixo para avançar.">Choose Rescan music or wait 30 seconds. Enter a vehicle with music on. Tap R or D-pad down to skip a track.</p></div>
+   </details>
+   <details><summary><svg><use href="#shield"/></svg><strong>Anti-ragdoll</strong><span data-pt="Continue ao volante depois de uma batida.">Stay behind the wheel after a crash.</span></summary>
+    <div><p data-pt="Ative Jogador → Anti-ragdoll para resistir à ejeção e às quedas a pé. O impacto ainda pode empurrar o personagem e causar dano. A invencibilidade é independente.">Enable Player → Anti-ragdoll to resist ejections and knockdowns on foot. Impacts can still push you and deal damage. God mode is a separate setting.</p></div>
+   </details>
+   <details><summary><svg><use href="#car"/></svg><strong data-pt="Veículo e câmera">Vehicle &amp; camera</strong><span data-pt="Ajuste a aceleração e mantenha o ângulo da câmera.">Boost acceleration and hold your camera angle.</span></summary>
+    <div><p data-pt="Escolha até +150% de aceleração no solo. Use Manter angulo da camera para dirigir sem recentralização automática e Centralizar camera quando quiser voltar.">Choose up to +150% acceleration on the ground. Use Hold camera angle to disable automatic recentering and Center camera to bring the view back.</p></div>
+   </details>
+   <details><summary><svg><use href="#sky"/></svg><strong data-pt="Clima e hora">Weather &amp; time</strong><span data-pt="Escolha o pôr do sol, inicie uma tempestade ou peça um tornado.">Set the sunset, start a storm or call in a tornado.</span></summary>
+    <div><p data-pt="Escolha um dos seis eventos e inicie pelo menu. Para o tornado, tente uma área aberta a pé. Restaurar ceu retoma o clima normal. Um tornado ativo segue seu ciclo.">Select one of six timed events and start it from the menu. For tornadoes, try an open area on foot. Natural sky restores the forecasts. An active tornado runs its course.</p></div>
+   </details>
+   <details><summary><svg><use href="#player"/></svg><strong data-pt="Jogador">Player</strong><span data-pt="Controle a vida, a velocidade a pé e a munição.">Adjust health, movement speed and ammo.</span></summary>
+    <div><p data-pt="Moedas infinitas começa ativado em partidas locais e evita a pausa programada. O dinheiro da campanha continua separado. Os demais ajustes de jogo começam desligados.">Infinite coins starts on for local play and prevents timed interruptions. Campaign cash stays separate. Other gameplay overrides start off.</p></div>
+   </details>
+   <details><summary><svg><use href="#graphics"/></svg><strong data-pt="Gráficos">Graphics</strong><span data-pt="Combine sombras, reflexos e path tracing.">Fine-tune shadows, reflections and path tracing.</span></summary>
+    <div><p data-pt="O perfil Cinema ativa o path tracing. Se o desempenho cair, use Equilibrado. Selecione Jogo no perfil e nos ajustes individuais para restaurar o original.">The Cinematic preset enables path tracing. Try Balanced if frame rates drop. Set the preset and each override to Game to restore your original settings.</p></div>
+   </details>
+  </div>
+ </section>
+ <section class="band" id="controls"><div class="wrap section split">
+  <div><h2><i></i><span data-pt="Controles">Controls</span></h2>
+   <p data-pt="Abra o menu durante a partida, a pé ou em um veículo. O jogo continua rodando com o F7 aberto.">Open the menu on foot or in a vehicle. The game keeps running while F7 is open.</p>
+   <div class="switch" role="group" aria-label="Input" data-label="Dispositivo"><button data-input="keyboard" aria-pressed="true"><svg><use href="#keys"/></svg><span data-pt="Teclado">Keyboard</span></button><button data-input="pad" aria-pressed="false"><svg><use href="#gamepad"/></svg><span data-pt="Controle">Gamepad</span></button></div>
+  </div>
+  <div class="bindings" aria-live="polite">
+   <dl id="keyboard">
+    <div><dt data-pt="Abrir ou fechar">Toggle menu</dt><dd><kbd>F7</kbd></dd></div>
+    <div><dt data-pt="Mudar de página">Change page</dt><dd><kbd>←</kbd><kbd>→</kbd></dd></div>
+    <div><dt data-pt="Selecionar opção">Select row</dt><dd><kbd>↑</kbd><kbd>↓</kbd></dd></div>
+    <div><dt data-pt="Aplicar ou avançar">Apply or advance</dt><dd><kbd>Enter</kbd></dd></div>
+    <div><dt data-pt="Valor anterior">Previous value</dt><dd><kbd>Backspace</kbd></dd></div>
+    <div><dt data-pt="Fechar">Close</dt><dd><kbd>Esc</kbd></dd></div>
+    <div><dt data-pt="Curar ou reparar">Heal or repair</dt><dd><kbd>F8</kbd></dd></div>
+    <div><dt data-pt="Frear o veículo">Stop vehicle</dt><dd><kbd>F9</kbd></dd></div>
+   </dl>
+   <dl id="pad" hidden>
+    <div><dt data-pt="Abrir ou fechar">Toggle menu</dt><dd><span data-pt="Segure 0,5 s">Hold 0.5 s</span><kbd>Back / View</kbd></dd></div>
+    <div><dt data-pt="Mudar de página">Change page</dt><dd><kbd>LB</kbd><kbd>RB</kbd></dd></div>
+    <div><dt data-pt="Selecionar opção">Select row</dt><dd><kbd data-pt="Direcional ↑ ↓">D-pad ↑ ↓</kbd></dd></div>
+    <div><dt data-pt="Aplicar ou avançar">Apply or advance</dt><dd><kbd>A</kbd></dd></div>
+    <div><dt data-pt="Valor anterior">Previous value</dt><dd><kbd>X</kbd></dd></div>
+    <div><dt data-pt="Fechar">Close</dt><dd><kbd>B</kbd></dd></div>
+   </dl>
+  </div>
+ </div></section>
+ <section class="wrap section" id="setup">
+  <div class="heading"><h2><i></i><span data-pt="Instalação">Get started</span></h2>
+  <div class="switch" role="group" aria-label="Platform" data-label="Sistema"><button data-platform="linux" aria-pressed="true">Linux</button><button data-platform="windows" aria-pressed="false">Windows</button></div></div>
+  <p class="lead" data-pt="O F7 é distribuído em código-fonte. Use seus APKs do Payback 3 (3.0.6), um processador x86-64 com AVX2 e FMA e uma GPU com Vulkan e BC7. Faça backup do seu save.">F7 ships as source. Bring your own Payback 3 (3.0.6) APKs, an x86-64 CPU with AVX2 and FMA, and a GPU with Vulkan and BC7. Back up your save first.</p>
+  <div class="links">
+   <a class="text-link" href="https://github.com/exfurr-bash/payback3-up/blob/f7-3.0.6/README.md#requirements"><span data-pt="Dependências">Build requirements</span><svg><use href="#external"/></svg></a>
+   <a class="text-link" href="https://github.com/exfurr-bash/payback3-up/blob/f7-3.0.6/README.md#getting-the-game-files"><span data-pt="Como obter seus APKs">Get your APKs</span><svg><use href="#external"/></svg></a>
+  </div>
+  <ol class="steps" id="linux">
+   <li><h3 data-pt="Compile a versão F7">Build the F7 branch</h3>
+    <p data-pt="Instale as dependências do Linux indicadas acima. Depois, execute estes comandos no terminal.">Install the Linux dependencies linked above. Then run these commands in a terminal.</p>
+    <div class="shell"><pre><code>git clone -b f7-3.0.6 --single-branch https://github.com/exfurr-bash/payback3-up.git
+cd payback3-up
+scripts/terceros.sh
+scripts/build.sh</code></pre><button class="copy" aria-label="Copy commands" data-label="Copiar comandos"><svg><use href="#copy"/></svg></button></div>
+   </li>
+   <li><h3 data-pt="Importe os APKs e jogue">Import your APKs and play</h3>
+    <p data-pt="Na pasta do projeto, execute o comando abaixo. Troque o caminho se seus APKs estiverem em outro lugar. Nas próximas vezes, use apenas ./payback3-up.">Run this from the project folder. Change the path if you stored your APKs elsewhere. After the first launch, use just ./payback3-up.</p>
+    <div class="shell"><pre><code>./payback3-up ~/payback3-apk</code></pre><button class="copy" aria-label="Copy command" data-label="Copiar comando"><svg><use href="#copy"/></svg></button></div>
+   </li>
+  </ol>
+  <ol class="steps" id="windows" hidden>
+   <li><h3 data-pt="Baixe o código do F7">Get the F7 source</h3><p data-pt="O instalador do projeto original não inclui o F7. Extraia o ZIP desta branch e abra o diretório extraído no terminal.">The upstream installer lacks the F7 menu. Extract this branch’s source ZIP and open the extracted directory in a terminal.</p>
+    <a class="text-link" href="https://github.com/exfurr-bash/payback3-up/archive/refs/heads/f7-3.0.6.zip"><svg><use href="#download"/></svg><span data-pt="Baixar código em ZIP">Download source ZIP</span></a></li>
+   <li><h3 data-pt="Gere o pacote para Windows">Build the Windows package</h3><p data-pt="Para criar o instalador, siga as instruções de compilação no Linux a partir do código F7. Também há instruções para desenvolvedores compilarem no próprio Windows.">To make an installer, follow the Linux cross-build instructions using the F7 source. Developers can also build directly on Windows.</p>
+    <div class="links"><a class="text-link" href="https://github.com/exfurr-bash/payback3-up/blob/f7-3.0.6/README.md#building-the-windows-package-on-linux"><span data-pt="Gerar instalador no Linux">Package on Linux</span><svg><use href="#external"/></svg></a>
+    <a class="text-link" href="https://github.com/exfurr-bash/payback3-up/blob/f7-3.0.6/README.md#building-on-windows-itself"><span data-pt="Compilar no Windows">Build on Windows</span><svg><use href="#external"/></svg></a></div></li>
+   <li><h3 data-pt="Prepare o jogo">Prepare the game</h3><p data-pt="Instale o pacote gerado. Abra Payback 3 UP, selecione os APKs, clique em Prepare e, ao terminar, em Play.">Install your built package. Open Payback 3 UP, select your APKs, choose Prepare and then Play.</p></li>
+  </ol>
+  <p class="note" data-pt="A primeira preparação leva alguns minutos. O port funciona offline e reutiliza a compilação nas próximas partidas.">The first preparation takes several minutes. The port runs offline and reuses the compiled game on later launches.</p>
+ </section>
+</main>
+<footer><div class="wrap"><div><a href="#top" class="brand"><img src="site/mark.svg" width="34" height="25" alt="F7">PAYBACK 3 UP</a>
+<p data-pt="Projeto independente de fãs. Mod F7 por exfurr.">Unofficial fan project. F7 mod by exfurr.</p></div>
+<div class="links"><a href="https://github.com/Ricky182771/payback3-up" data-pt="Port original">Original port</a><a href="https://github.com/exfurr-bash/payback3-up/tree/f7-3.0.6">GitHub</a><a href="https://github.com/exfurr-bash/payback3-up/blob/f7-3.0.6/LICENSE" data-pt="Licença MIT">MIT license</a></div></div></footer>
+<div class="toast" role="status"></div>
+</body></html>

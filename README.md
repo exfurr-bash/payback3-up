@@ -6,6 +6,8 @@ Payback 3, the Android game, running natively on x86-64 Linux and Windows by rec
 
 ## F7 branch for 3.0.6
 
+[Visit the F7 website](https://exfurr-bash.github.io/payback3-up/) · [Controls](https://exfurr-bash.github.io/payback3-up/#controls) · [Setup](https://exfurr-bash.github.io/payback3-up/#setup)
+
 Build from this checkout to use the [F7 mod menu](docs/F7.md) · [Português](docs/F7.md#português-brasil). Press **F7** or hold **Back / View** for half a second during play. **Infinite coins** starts enabled for local play. All other overrides start disabled. Use **Player → Anti-ragdoll** for impacts or **Radio → F7 folder** to play your music in a vehicle. The upstream downloads below contain the original port.
 
 ## What it is, and what it is not
@@ -125,7 +127,7 @@ Do not share these files.
 ## Building
 
 ```sh
-git clone https://github.com/Ricky182771/payback3-up ~/payback3-up        # the address of this repository
+git clone -b f7-3.0.6 --single-branch https://github.com/exfurr-bash/payback3-up.git ~/payback3-up
 cd ~/payback3-up
 scripts/terceros.sh                           # downloads third-party sources into third_party/ (7 MB)
 scripts/build.sh                              # builds the port and creates ./payback3-up
@@ -169,7 +171,7 @@ For development. The Windows port can also be built directly with CMake and `llv
 [docs/PORT-WINDOWS.md](docs/PORT-WINDOWS.md) for the detailed steps and for regenerating the game code):
 
 ```powershell
-git clone https://github.com/Ricky182771/payback3-up ~/payback3-up
+git clone -b f7-3.0.6 --single-branch https://github.com/exfurr-bash/payback3-up.git ~/payback3-up
 cd ~/payback3-up
 bash scripts/terceros.sh                       # in Git Bash; third_party/win/ libraries must also be present
 $toolchain = "C:\llvm-mingw"                   # folder that contains bin\clang.exe (x86_64 UCRT build)
