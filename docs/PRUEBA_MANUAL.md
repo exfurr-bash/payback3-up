@@ -133,6 +133,27 @@ done
   presentación. Cuenta los huecos de SDL con `PB3_AUDIO_REC=1` y usa `tools/py/frame_stats.py` con los tiempos de `marcas.tsv`. Se puede incorporar
   una carpeta temporal con muchos tonos durante la conducción para medir el siguiente indexado, delimitado por los mensajes `[radio]`.
 
+## 10. Memoria automática con GPU dedicada
+
+Hace falta un equipo con GPU dedicada y más de 8 GB de RAM. Deja `limite_mb = 2600` y `memoria_mb = 3906` en `port.toml`.
+
+| # | Qué hacer | Qué debe pasar |
+|---|-----------|----------------|
+| 10.1 | Abre Configuración > GPU y mira el límite de memoria. En un equipo con dos GPU, cambia de dispositivo (Linux). | Dice «Automático (N)», con el 75 % de la VRAM de la GPU elegida, entre 2600 y 12288. Con la integrada, N es 2600. |
+| 10.2 | Juega la primera misión y busca «límite de memoria de GPU automático» en el registro. | Nombra la GPU en uso y da el mismo N que la ventana. No aparece ninguna línea `TOPE`. |
+| 10.3 | Escribe `limite_mb = 4000` y vuelve a jugar. | La ventana muestra 4000 y el registro ya no menciona el límite automático. |
+
+## 11. Límite de 60 FPS
+
+Hace falta un monitor de más de 60 Hz; 11.3 se hace también a 60 Hz. Ten a mano un cronómetro.
+
+| # | Qué hacer | Qué debe pasar |
+|---|-----------|----------------|
+| 11.1 | Con el monitor a su frecuencia máxima, juega con la opción del juego en 60 y compara un minuto de un contador de misión con el cronómetro. | Coinciden. El juego no va acelerado. |
+| 11.2 | Repite 11.1 con la opción del juego en 30. | Coinciden y se ve a 30 FPS. |
+| 11.3 | Gira la cámara despacio durante un minuto en una zona tranquila. | El giro es uniforme, sin un tirón cada pocos segundos. |
+| 11.4 | Con dos monitores de distinta frecuencia, pasa la ventana de uno a otro y repite 11.1 en cada uno. | Coinciden en los dos. |
+
 ## Tabla para apuntar
 
 ```
@@ -187,4 +208,11 @@ Mando (modelo o "ninguno"):
 | 8.2 |           |       |
 | 8.3 |           |       |
 | 8.4 |           |       |
+| 10.1|           |       |
+| 10.2|           |       |
+| 10.3|           |       |
+| 11.1|           |       |
+| 11.2|           |       |
+| 11.3|           |       |
+| 11.4|           |       |
 ```

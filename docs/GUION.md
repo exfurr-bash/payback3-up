@@ -32,6 +32,7 @@ Una línea mal escrita cierra el juego: un guion roto no debe dar una medida.
 
 `scripts/guiones/mision1.txt` va del menú a la primera misión de la campaña y juega un minuto. `guardar.txt`
 cambia un ajuste, pierde el foco y cierra; `cargar.txt` (con `PB3_KEEP=1`, que conserva los datos de la prueba) comprueba
-que la partida, el ajuste y los árboles siguen ahí. Los guiones no contienen datos del juego.
+que la partida, el ajuste y los árboles siguen ahí. `avisos.txt` comprueba que el aviso de la tienda no sale y que los demás avisos
+responden al mando y al teclado: ha ido bien si `stderr.txt` acaba con la marca `avisos_bien`. Los guiones no contienen datos del juego.
 
 Con la ventana oculta, Niri baja el refresco a 1 fps: `PB3_PRESENT=mailbox` lo evita en las pruebas.

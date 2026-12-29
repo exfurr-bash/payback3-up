@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 source scripts/env.sh
 O=$1 START=$2 DUR=$3 REP=$4
 DATA="$BUILD/tmp/m4.perf.data"; mkdir -p "$BUILD/tmp"
-PB3_HUD=0 scripts/m4_run.sh "$O" $((START + DUR + 5)) PB3_NOTRACE=1 PB3_SHOT_EVERY=1000 > "$O.run.txt" & R=$!
+PB3_HUD=0 scripts/m4_run.sh "$O" $((START + DUR + 5)) PB3_NOTRACE=1 PB3_SHOT_EVERY=1000 PB3_FPS=0 > "$O.run.txt" & R=$!
 sleep "$START"
 P=$(pgrep -nx pb3_m4)   # -n: el recién lanzado
 perf record -q -F 999 -o "$DATA" -p "$P" -- sleep "$DUR"

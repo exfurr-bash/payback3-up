@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # m5_medida.sh SALIDA INFORME [VAR=valor...] — M5: juega scripts/guiones/mision1.txt sin HUD y resume por tramos (menú y
 # partida) los tiempos por frame; con PERF=1 además muestrea la CPU en los dos. No uses el equipo mientras mide.
-# PB3_PRESENT=mailbox: sin vsync, así el tiempo por frame es lo que cuesta y no depende de que la ventana se vea.
+# PB3_PRESENT=mailbox y PB3_FPS=0: sin vsync ni límite de FPS, así el tiempo por frame es lo que cuesta y no depende de que la ventana se vea.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/env.sh
@@ -9,7 +9,7 @@ O=$1 REP=$2; shift 2
 D="$BUILD/tmp"; mkdir -p "$D" "$O"; rm -f "$O/marcas.tsv" "$D"/m5.*.data
 grep -v ' foto ' scripts/guiones/mision1.txt > "$D/m5.guion.txt"   # cada captura para el juego unos 200 ms
 PB3_EVID="${PB3_EVID:-m5}" PB3_HUD=0 scripts/m4_run.sh "$O" 420 PB3_INPUT_PLAY="$D/m5.guion.txt" PB3_NOTRACE=1 PB3_SHOT_EVERY=100000 \
-  PB3_PRESENT=mailbox "$@" > "$O.run.txt" 2>&1 & R=$!
+  PB3_PRESENT=mailbox PB3_FPS=0 "$@" > "$O.run.txt" 2>&1 & R=$!
 marca() { until grep -q "^$1	" "$O/marcas.tsv" 2>/dev/null; do kill -0 $R 2>/dev/null || return 1; sleep 0.1; done; }
 TRAMOS="menu:menu_fin juego:juego_fin conducir:a_pie"
 # CPU de todo el proceso en centésimas de segundo: a 60 fps fijos, es lo que distingue una variante de otra.

@@ -572,6 +572,21 @@ private slots:
         QCOMPARE(gpu->currentData().toString(), "GPU anterior");
         QCOMPARE(gpu->currentText(), "GPU anterior (valor guardado)");
         QVERIFY(gpu->findData("GPU detectada") >= 0);
+        QCOMPARE(dialogo->findChild<QSpinBox *>("juego.memoria_mb")->text(), "Automático (3906)");
+        auto *limite = dialogo->findChild<QSpinBox *>("gpu.limite_mb");
+        QCOMPARE(limite->text(), "Automático");   // la GPU guardada no está en el equipo
+        gpu->setCurrentIndex(gpu->findData("GPU detectada"));
+        QCOMPARE(limite->text(), "Automático (6144)");
+        QCOMPARE(limite->value(), 2600);
+        gpu->setCurrentIndex(gpu->findData("auto"));
+        QCOMPARE(limite->text(), "Automático (2600)");
+        limite->selectAll();
+        QTest::keyClicks(limite, "4000");
+        limite->interpretText();   // lo que hace al perder el foco
+        QCOMPARE(limite->text(), "4000");
+        dialogo->findChild<QPushButton *>("gpu.limite_mb.restablecer")->click();
+        QCOMPARE(limite->text(), "Automático (2600)");
+        gpu->setCurrentIndex(gpu->findData("GPU anterior"));
         QCOMPARE(dialogo->findChild<QComboBox *>("juego.idioma")->currentText(), "xx_YY (valor guardado)");
 
         auto *nueva = dialogo->findChild<QCheckBox *>("interfaz.opcion_nueva");
@@ -647,6 +662,21 @@ private slots:
         QCOMPARE(cambios.value("interfaz.opcion_nueva"), QJsonValue(true));
         QCOMPARE(cambios.value("teclas.a_pie.especial"), QJsonValue(QJsonArray{"W"}));
         QCOMPARE(cambios.value("teclas.a_pie.disparar"), QJsonValue(QJsonArray{"Mouse Left", "Escape"}));
+    }
+
+    void memoriaAutomaticaEnIngles()
+    {
+        Ventana ventana(comando(), {}, false);
+        ventana.show();
+        ventana.findChild<QPushButton *>("abrirConfiguracion")->click();
+        auto *dialogo = ventana.findChild<Configuracion *>();
+        QTRY_VERIFY(dialogo->findChild<QSpinBox *>("gpu.limite_mb"));
+        auto *gpu = dialogo->findChild<QComboBox *>("gpu.dispositivo");
+        gpu->setCurrentIndex(gpu->findData("GPU detectada"));
+        QCOMPARE(dialogo->findChild<QSpinBox *>("juego.memoria_mb")->text(), "Automatic (3906)");
+        QCOMPARE(dialogo->findChild<QSpinBox *>("gpu.limite_mb")->text(), "Automatic (6144)");
+        gpu->setCurrentIndex(gpu->findData("GPU anterior"));   // sin cambios pendientes, cerrar no pregunta
+        QVERIFY(dialogo->close());
     }
 
     void configuracionMotorReal()

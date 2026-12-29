@@ -517,6 +517,14 @@ void sh_funopen(Ctx* c) {
 
 }  // namespace
 
+void sleep_ns(int64_t ns) {
+#ifdef _WIN32
+    win_sleep_ns(ns);
+#else
+    std::this_thread::sleep_for(std::chrono::nanoseconds(ns));
+#endif
+}
+
 void set_guest_localtime_utc() { g_localtime_utc = true; }
 
 // Para los shims de shims.cpp que reciben un FILE: si es de funopen hace la operación y devuelve true.

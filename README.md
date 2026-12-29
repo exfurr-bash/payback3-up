@@ -34,7 +34,7 @@ On first launch, existing settings are copied from the previous profile. If you 
 | Not available | Online services, ads and purchases: the game believes it is offline |
 | Not tested | The whole campaign, multiplayer, physical gamepads (only simulated input), NVIDIA and Intel GPUs on Linux, other distributions, other GPUs and drivers on Windows |
 
-**Performance:** on a Radeon 610M with 6 GB of RAM it reaches 60 FPS in quiet areas and drops during chases and fights.
+**Performance:** on a Radeon 610M with 6 GB of RAM it reaches 60 FPS in quiet areas and drops during chases and fights. The port never goes above 60 FPS, on any monitor, because the game speeds up beyond that.
 
 ## Download for Windows
 
@@ -232,6 +232,11 @@ so that a runtime-only update needs just a relink.
 | Map / pause | M / Esc | Back / Start |
 | Show all controls / release the mouse | F1 / hold left Alt | |
 
+In the game's pop-ups with one or two buttons, choose with the D-pad, the left stick or the arrow keys. **A** or **Enter** accepts and **B** or **Escape** cancels.
+
+The port skips one of the game's pop-ups: the message that thanks you for playing and offers *Continue* or *Shop*. The port has no shop, so the game carries on as if you
+had chosen *Continue*, without pausing. It also hides the *Ad break in...* countdown that came before it. You get no coins or rewards from this and nothing is unlocked.
+
 Keys can be changed in the game (*Options > Controls*) or in `F7/port.toml`, which also sets the resolution, window mode, interface size, language and
 mouse sensitivity. Every option is explained in the file, in Spanish.
 
@@ -252,6 +257,11 @@ In *Options > Graphics > Render resolution*, switch between normal rendering and
 The row shows the current scene size in pixels. With the preset active, the port controls the game's resolution percentage.
 The menu remembers the choice in `[ventana] render_configurada` and keeps the preset. If a switch exceeds the graphics memory budget,
 the game keeps the previous resolution and displays a warning.
+
+`[gpu] limite_mb` caps the GPU memory the game can allocate, and `[juego] memoria_mb` is the RAM the game sees. Their default values, `2600` and `3906`, mean
+**Automatic**, and the settings window shows the number in use. With a discrete GPU and more than 8 GB of RAM, the automatic cap is 75% of the VRAM, between 2600 and
+12288 MB. On other computers it is 2600 MB. Any other value you write is kept. The automatic `memoria_mb` is always 3906. Raising it to 4096 or more does not improve the
+textures: the game reserves about 1 GB more GPU memory for HD textures that the port does not include.
 
 On Linux, `[gpu] dispositivo = "auto"` chooses a compatible hardware GPU and prefers a discrete GPU when available. Set it to the exact device name
 or UUID from `vulkaninfo --summary` to choose a specific GPU. Set it to `"software"` to allow a CPU Vulkan driver for testing. The game log lists the

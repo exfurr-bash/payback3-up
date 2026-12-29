@@ -11,7 +11,8 @@ adb_descargable; adb-instalar lo baja de Google y después importa.
 plan publica trabajos (los que se usarán), hilos (los del equipo), automatico, tareas_ram
 (las que caben en la RAM libre) y detalle. PB3_TRABAJOS elige trabajos, de 1 a hilos.
 
-config-leer publica configuracion con el esquema, los valores y su revisión.
+config-leer publica configuracion con el esquema, los valores, su revisión, los dispositivos y
+limites_gpu: el gpu.limite_mb automático de cada dispositivo y de auto.
 config-guardar acepta una línea JSON por stdin con v, revision y cambios (id: valor).
 Publica configuracion al guardar o error con id, seguido de fin.
 radio-analizar acepta v, grupo y opciones (id: valor); publica radio-rechazo y radio-resultado.
@@ -183,9 +184,14 @@ def ajustes(motor, accion):
         datos = configuracion.modelo(archivo, herramienta, inicial)
         try:
             salida = subprocess.check_output([herramienta, "gpu"], stderr=subprocess.DEVNULL, timeout=3)
-            datos["dispositivos"] = list(dict.fromkeys(salida.decode("utf-8", "replace").rstrip("\0").split("\0"))) if salida else []
+            limites = {}
+            for gpu in salida.decode("utf-8", "replace").split("\0")[:-1]:
+                nombre, limite = gpu.rsplit("\t", 1)
+                limites.setdefault("auto", int(limite))
+                limites.setdefault(nombre, int(limite))
         except (OSError, subprocess.SubprocessError):
-            datos["dispositivos"] = []
+            limites = {}
+        datos.update(dispositivos=[nombre for nombre in limites if nombre != "auto"], limites_gpu=limites)
     else:
         pedido = leer_peticion()
         if not isinstance(pedido.get("revision"), str):

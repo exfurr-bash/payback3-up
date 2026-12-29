@@ -46,7 +46,7 @@ private:
     ComandoMotor comando;
     Motor motor;
     const bool espanol;
-    QJsonObject modelo, pendiente, cambios, error;
+    QJsonObject modelo, pendiente, cambios, error, limitesGpu;
     QHash<QString, Campo> campos;
     QHash<QString, int> contextos;
     QStringList scancodes, raton, mando, dispositivos;

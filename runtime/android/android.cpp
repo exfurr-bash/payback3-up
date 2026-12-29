@@ -279,12 +279,13 @@ void sh_nop(Ctx* c) { ret(c, 0); }
 // (sin cambiar nada) en las dos bandas.
 void sh_setpriority(Ctx* c) { ret(c, 0); }
 
-// fopen: /proc/meminfo es una ENTRADA (el juego elige calidad según MemTotal), así que las dos
+// fopen: /proc/meminfo es una ENTRADA (el juego reserva más o menos memoria según MemTotal), así que las dos
 // bandas leen la del Galaxy A15; cualquier otra ruta va a la libc de la plataforma.
 void sh_fopen(Ctx* c) {
     std::string path = cstr(X(c, 0));
     if (path == "/proc/meminfo") {
-        // PB3_MEMTOTAL_KB (solo PC): con < 4194304 el juego activa su modo de poca memoria.
+        // PB3_MEMTOTAL_KB (solo PC): con >= 4194304 el juego dobla el tamaño de 18 atlas y de los búferes de geometría. El nivel de
+        // más detalle de esos atlas viene en el paquete hqtextures; sin él queda vacío y las texturas son las mismas.
         const char* kb = std::getenv("PB3_MEMTOTAL_KB");
         std::string mi = std::string("MemTotal:        ") + (kb ? kb : "5690100") + " kB\n";
         char* buf = strdup(mi.c_str());

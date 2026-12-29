@@ -77,6 +77,8 @@ class ConfigLanzador(unittest.TestCase):
         anterior = self.ruta.stat()
         modelo = self.protocolo("config-leer")
         self.assertEqual(modelo["tipo"], "configuracion")
+        self.assertLessEqual(set(modelo["dispositivos"]), set(modelo["limites_gpu"]))
+        self.assertTrue(all(2600 <= mb <= 12288 for mb in modelo["limites_gpu"].values()))
         self.assertEqual(self.guardar(modelo["revision"], {})["revision"], modelo["revision"])
         self.assertEqual(self.ruta.read_bytes(), ORIGINAL)
         self.assertEqual(self.ruta.stat().st_mtime_ns, anterior.st_mtime_ns)

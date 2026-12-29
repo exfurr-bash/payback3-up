@@ -116,6 +116,9 @@ int main(int argc, char **argv)
         opcion("ventana.render_configurada", "ventana", {}, "booleano", "Usar preset", "Use preset", false);
         opcion("juego.idioma", "juego", {}, "texto", "Idioma", "Language", "xx_YY");
         opcion("gpu.dispositivo", "gpu", {}, "texto", "Dispositivo", "Device", "GPU anterior");
+        for (const auto &[id, inicial] : {std::pair{"juego.memoria_mb", 3906}, std::pair{"gpu.limite_mb", 2600}})
+            opciones.append(QJsonObject{{"id", id}, {"pestana", QString(id).section('.', 0, 0)}, {"tipo", "entero"}, {"es", id}, {"en", id},
+                {"defecto", inicial}, {"valor", cambios.value(id).toInt(inicial)}, {"min", 512}, {"max", 65536}});
         QJsonArray modos;
         for (const auto &v : {"ventana", "sin_bordes"})
             modos.append(QJsonObject{{"valor", v}, {"es", v}, {"en", v}});
@@ -156,6 +159,7 @@ int main(int argc, char **argv)
         extras.insert("raton", QJsonArray{"Mouse Left"});
         extras.insert("mando", QJsonArray{"a", "lefty-", "rightshoulder"});
         extras.insert("dispositivos", QJsonArray{"GPU detectada"});
+        extras.insert("limites_gpu", QJsonObject{{"auto", 2600}, {"GPU detectada", 6144}});
         enviar("configuracion", extras);
         return fin(0);
     }

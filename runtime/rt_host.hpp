@@ -78,6 +78,9 @@ const std::vector<JniNative>& jni_natives();   // lo registrado con RegisterNati
 std::string java_calls();   // métodos Java que llamó el juego, con su resultado y cuántas veces
 const std::vector<std::string>& jni_log();     // una línea por llamada JNI: "FindClass(\"...\") = 0x..."
 
+// Duerme ns en el hilo actual. En Windows cede el turno durante el último milisegundo, que su temporizador no afina más.
+void sleep_ns(int64_t ns);
+
 // "FUN_x+0x1c" para una dirección absoluta del invitado (nombres de functions.json).
 std::string guest_symbol(uint64_t addr);
 // Backtrace del invitado: x30 y luego la cadena de registros de marco (x29 -> [x29], [x29+8]).

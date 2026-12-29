@@ -82,6 +82,8 @@ int g_source = 0, g_music_volume = 100;
 struct {
     bool active() const { return false; }
 } g_binding_prompt;
+bool popup = false;
+bool popup_open() { return popup; }
 bool no_control() { return paused; }
 bool f7_bound(const std::string&) { return false; }
 bool kb_visible() { return false; }
@@ -264,6 +266,12 @@ void controls() {
     key("Return");
     CHECK(!f7s.ui.value(f7::language));
     CHECK(event(Ev::PAD, "b", 1) && !f7s.ui.open);
+    CHECK(event(Ev::KEY, "F7", 1) && f7s.ui.open);
+    // UP owns the popup buttons even if the simulation has not paused yet.
+    popup = true;
+    CHECK(!event(Ev::PAD, "a", 1) && !f7s.ui.open);
+    CHECK(!event(Ev::KEY, "F7", 1) && !f7s.ui.open);
+    popup = false;
     CHECK(event(Ev::KEY, "F7", 1) && f7s.ui.open);
     paused = true;
     CHECK(!event(Ev::KEY, "F7", 1) && !f7s.ui.open);

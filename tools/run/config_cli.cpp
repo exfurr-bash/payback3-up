@@ -8,14 +8,16 @@
 #include <iterator>
 #include <stdexcept>
 
-#include <vulkan/vulkan_core.h>
+#include <algorithm>
 
+#include "gpu_limit.hpp"
 #include "host.hpp"
 #ifdef PB3_CONFIG_RADIO
 #include "radio/library.hpp"
 #endif
 
 namespace {
+// Sin detalle: "nombre\tlímite automático" terminado en NUL, primero la que se usa con gpu.dispositivo = "auto".
 // Con detalle: "nombre\tBC7\tde hardware" por línea (requisitos en Windows, donde no hay vulkaninfo). Devuelve las que vio.
 int list_gpus(bool detail) {
     int seen = 0;
@@ -36,7 +38,10 @@ int list_gpus(bool detail) {
         const auto destroy = reinterpret_cast<PFN_vkDestroyInstance>(proc(instance, "vkDestroyInstance"));
         const auto enumerate = reinterpret_cast<PFN_vkEnumeratePhysicalDevices>(proc(instance, "vkEnumeratePhysicalDevices"));
         const auto properties = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties>(proc(instance, "vkGetPhysicalDeviceProperties"));
+        const auto get_memory = reinterpret_cast<PFN_vkGetPhysicalDeviceMemoryProperties>(proc(instance, "vkGetPhysicalDeviceMemoryProperties"));
         const auto get_features = reinterpret_cast<PFN_vkGetPhysicalDeviceFeatures>(proc(instance, "vkGetPhysicalDeviceFeatures"));
+        struct Gpu { std::string name; int rank, limit; };
+        std::vector<Gpu> gpus;
         uint32_t count = 0;
         if (enumerate && properties && enumerate(instance, &count, nullptr) == VK_SUCCESS && count) {
             std::vector<VkPhysicalDevice> devices(count);
@@ -45,14 +50,29 @@ int list_gpus(bool detail) {
                     VkPhysicalDeviceProperties gpu{};
                     properties(devices[i], &gpu);
                     ++seen;
-                    if (!detail) { std::cout << gpu.deviceName << '\0'; continue; }
                     VkPhysicalDeviceFeatures features{};
                     if (get_features) get_features(devices[i], &features);
+                    if (!detail) {
+                        VkPhysicalDeviceMemoryProperties memory{};
+                        if (get_memory) get_memory(devices[i], &memory);
+                        const auto type = gpu.deviceType;
+                        // El orden de choose_gpu (vk_gpu.inc).
+                        const int rank = !features.textureCompressionBC || type == VK_PHYSICAL_DEVICE_TYPE_CPU ? 3 :
+                                         type == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ? 0 : type == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU ? 1 : 2;
+                        gpus.push_back({gpu.deviceName, rank, auto_gpu_mb(SDL_GetSystemRAM(), type, memory)});
+                        continue;
+                    }
                     std::cout << gpu.deviceName << '\t' << (features.textureCompressionBC ? 1 : 0) << '\t'
                               << (gpu.deviceType != VK_PHYSICAL_DEVICE_TYPE_CPU ? 1 : 0) << '\n';
                 }
             }
         }
+#ifdef _WIN32
+        for (auto& gpu : gpus) gpu.limit = gpus.front().limit;   // el juego toma la primera; gpu.dispositivo solo vale en Linux
+#else
+        std::ranges::stable_sort(gpus, {}, &Gpu::rank);
+#endif
+        for (const auto& gpu : gpus) std::cout << gpu.name << '\t' << gpu.limit << '\0';
         destroy(instance, nullptr);
     };
     list();

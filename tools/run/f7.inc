@@ -106,7 +106,7 @@ void f7_select(f7::Option option, int direction) {
     f7s.until = SDL_GetTicks() + 1200;
 }
 bool f7_input_blocked() {
-    return !g_input_focused || !f7s.actor || no_control() || kb_visible() || g_trade || g_map || drop_panel() ||
+    return !g_input_focused || !f7s.actor || no_control() || popup_open() || kb_visible() || g_trade || g_map || drop_panel() ||
            g_capture.dev >= 0 || g_binding_prompt.active();
 }
 void f7_cancel_input() {

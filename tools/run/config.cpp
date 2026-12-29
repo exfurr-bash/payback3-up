@@ -22,6 +22,7 @@
 #include <type_traits>
 #include <utility>
 
+#include "gpu_limit.hpp"
 #include "host.hpp"
 
 namespace host {
@@ -351,7 +352,9 @@ const std::vector<Spec>& schema() {
             "Desde el juego conserva la elección en Opciones > Gráficos.", "In-game setting keeps the choice under Options > Graphics.", &Config::quality, 0, 0,
             {{"menu", "Desde el juego", "In-game setting"}, {"auto", "Automática", "Automatic"}, {"alta", "Alta", "High"}, {"baja", "Baja", "Low"}});
         add("juego", "memoria_mb", integer, "3906", "Memoria del juego (MB)", "Game memory (MB)",
-            "Con menos de 4096 MB, el juego usa texturas más pequeñas.", "Below 4096 MB, the game uses smaller textures.", &Config::mem_mb, 3235, 65536);
+            "3906 es el valor automático. Con 4096 o más, el juego reserva cerca de 1 GB más de GPU para texturas HD que el port no incluye.",
+            "3906 is the automatic value. At 4096 or more, the game reserves about 1 GB more GPU memory for HD textures that the port does not include.",
+            &Config::mem_mb, 3235, 65536);
         add("gpu", "dispositivo", string, R"("auto")", "Dispositivo", "Device",
             "En Linux: auto prefiere la GPU dedicada. También admite el nombre exacto, UUID o software.",
             "On Linux: auto prefers a discrete GPU. Also accepts an exact name, UUID or software.", &Config::gpu_device);
@@ -360,7 +363,10 @@ const std::vector<Spec>& schema() {
             "BC7 converts and caches textures. Emulated ASTC uses more memory. RGBA8 is for debugging.", &Config::textures, 0, 0,
             {{"bc7", "BC7", "BC7"}, {"astc_emulado", "ASTC emulado", "Emulated ASTC"}, {"rgba8", "RGBA8", "RGBA8"}});
         add("gpu", "limite_mb", integer, "2600", "Límite de memoria (MB)", "Memory limit (MB)",
-            "Limita la memoria de vídeo que puede reservar el juego.", "Limits how much video memory the game can allocate.", &Config::gpu_mb, 512, 65536);
+            "Limita la memoria de vídeo que puede reservar el juego. 2600 es el valor automático: con una GPU dedicada y más de 8 GB de RAM, "
+            "el 75 % de la VRAM, de 2600 a 12288; en los demás equipos, 2600.",
+            "Limits how much video memory the game can allocate. 2600 is the automatic value: with a discrete GPU and more than 8 GB of RAM, "
+            "75% of VRAM, from 2600 to 12288; on other computers, 2600.", &Config::gpu_mb, 512, 65536);
         add("gpu", "memoria_cpu", choice, R"("all")", "Caché de memoria visible a CPU", "CPU-visible memory caching",
             "Controla qué memoria visible a la CPU se asigna con caché.", "Controls which CPU-visible allocations are cached.", &Config::cached, 0, 0,
             {{"0", "Desde el juego", "In-game setting"}, {"read", "Lecturas", "Reads"}, {"all", "Toda", "All"}});
@@ -785,7 +791,7 @@ Config load_config(const std::string& path) {
     if (path != "/dev/null") c.path = path;
     // El entorno manda sobre el fichero: los guiones de medida fijan así sus condiciones.
     setenv("PB3_MEMTOTAL_KB", std::to_string(c.mem_mb * 1024).c_str(), 0);
-    setenv("PB3_VRAM_MB", std::to_string(c.gpu_mb).c_str(), 0);
+    if (c.gpu_mb != kAutoGpuMb) setenv("PB3_VRAM_MB", std::to_string(c.gpu_mb).c_str(), 0);   // sin ella, automático (vk_scale.inc)
     setenv("PB3_VK_CACHED", c.cached.c_str(), 0);
     setenv("PB3_TEXTURAS", c.textures.c_str(), 0);
     if (const char* r = std::getenv("PB3_RES"); r && std::sscanf(r, "%dx%d", &c.width, &c.height) != 2) throw std::runtime_error("PB3_RES: ANCHOxALTO");

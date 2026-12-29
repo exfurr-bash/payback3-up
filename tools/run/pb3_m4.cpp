@@ -17,6 +17,7 @@
 //   PB3_APK=ruta para getPackageCodePath (el .so si no), PB3_SHOT_EVERY=segundos entre capturas (5), PB3_VK_FMT_REVERSE=1 (experimento del formato).
 //   PB3_CONFIG=port.toml (por defecto F7/port.toml; /dev/null: valores por defecto),
 //   PB3_RES=1920x1080, PB3_LOCALE=es_MX, PB3_PAUSE=0|1, PB3_AUDIO=0|1 (mandan sobre el fichero),
+//   PB3_FPS=60 (límite de cuadros; 0 lo quita, solo para medir: a más de 60 el juego se acelera),
 //   PB3_CACHE=dir (~/.cache/payback3): lo que se puede volver a generar (mips del juego, texturas BC7),
 //   PB3_INPUT_PLAY / PB3_INPUT_REC (input.cpp), PB3_AUDIO_REC=1 (audio.cpp).
 // En OUT: vulkan.txt (consultas y decisiones), frames.txt + frame_ms.tsv, captura_*.png,
@@ -62,6 +63,7 @@ std::atomic<uint64_t> g_window_pixels{0};
 std::mutex g_window_size_mutex;
 std::atomic<bool> g_surface_resize{false};
 std::atomic<bool> g_window_minimized{false};
+std::atomic<float> g_monitor_hz{0};
 
 // La superficie se crea desde el hilo del juego (T0.1, donde Android la crearía). En Wayland y X11,
 // SDL_Vulkan_CreateSurface solo llama a vkCreate{Wayland,Xlib}SurfaceKHR con los handles de la
@@ -101,6 +103,11 @@ void render_size(uint32_t window_w, uint32_t window_h, uint32_t w, uint32_t h) {
     if (g_window_pixels.load() == pixels) publish_render_size(pixels, w, h);
 }
 bool window_minimized() { return g_window_minimized.load(); }
+double monitor_hz() { return g_monitor_hz.load(); }
+void update_monitor() {
+    const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(g_win));
+    g_monitor_hz = mode ? mode->refresh_rate : 0;
+}
 void save_png(const std::string& path, uint32_t w, uint32_t h, const uint8_t* rgba) {
     png_image img{};
     img.version = PNG_IMAGE_VERSION;
@@ -197,6 +204,8 @@ int pump() {
                 case SDL_EVENT_WINDOW_CLOSE_REQUESTED: dump_close_events(event_desc(e)); host::audio_suspend(true); return HOST_CLOSE;
                 case SDL_EVENT_WINDOW_FOCUS_GAINED: focus(true, false); break;
                 case SDL_EVENT_WINDOW_FOCUS_LOST: focus(false, false); break;
+                case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
+                case SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED: update_monitor(); break;
                 case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
                 case SDL_EVENT_WINDOW_RESTORED: resized = update_size(vk_fixed_scene_scale() > 0) || resized; break;
                 default: break;
@@ -296,6 +305,7 @@ int main(int argc, char** argv) {
     if (!g_win) { std::fprintf(stderr, "[sdl] SDL_CreateWindow: %s\n", SDL_GetError()); return 1; }
     if (cfg.screen != host::WINDOWED) host::set_screen(g_win, cfg), SDL_SyncWindow(g_win);
     update_size(cfg.render_configured);
+    update_monitor();
     Uint32 n = 0;
     const char* const* ex = SDL_Vulkan_GetInstanceExtensions(&n);
     static rt::android::VkPlatform plat;
@@ -311,7 +321,9 @@ int main(int argc, char** argv) {
 #if defined(__linux__) && !defined(__ANDROID__)
     plat.device_selector = cfg.gpu_device;
 #endif
+    plat.ram_mb = SDL_GetSystemRAM();
     plat.window_minimized = window_minimized;
+    plat.monitor_hz = monitor_hz;
     plat.save_png = save_png;
     plat.rewrite_surface = true;
     plat.convert_texture = convert_texture;

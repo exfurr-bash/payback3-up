@@ -77,6 +77,12 @@ position. Source controls and the menu live in `input.cpp` and `hud.inc`. The na
 ## 6. Vulkan and textures
 
 - `vulkan.cpp` forwards to the real driver. Changes: the surface extension (SDL picks it), a limit on `vkAllocateMemory` (`PB3_VRAM_MB`) and the texture layer below.
+- `tools/common/gpu_limit.hpp` sets the automatic limit from the GPU the game is using: 75% of its VRAM, from 2600 to 12288 MB, when it is a discrete GPU and
+  the computer has more than 8 GB of RAM; otherwise 2600 MB. `limite_mb = 2600` in `port.toml` means automatic, so files from older versions get it too. The launcher asks
+  `pb3_config gpu` for the same number to show it. It has not been tested on a discrete GPU.
+- The game compares `MemTotal` with one threshold, 4 GiB, and the port reports 3906 MB (`memoria_mb`). At 4 GiB or more it creates 18 texture atlases at twice the size
+  (up to 8192×7808 instead of 4096×3904) and doubles its geometry buffers. It copies the same APK textures into the second mip level and leaves the first one empty: that
+  level comes in the `hqtextures` asset pack, which the port does not include. Measured in the first mission: 1728 MB of Vulkan memory instead of 715 MB, with the same picture.
 - The game writes ASTC textures. RADV can emulate ASTC (`vk_require_astc`), but it stores them uncompressed. `vk_tex.inc` converts them to **BC7** instead: about 1.4 GB of
   GPU memory for the whole system during the first mission, against 2.5 GB with emulation. Average quality is 45.6 dB PSNR over the 81 textures.
 - Data written by the CPU is converted there (basis_universal's bc7f) and cached on disk. Data written by the GPU (mipmaps on the first run) is converted by two compute
@@ -87,6 +93,15 @@ position. Source controls and the menu live in `input.cpp` and `hud.inc`. The na
   first slow load is repeated.
 - A GPU job over about 2 s makes the kernel reset the GPU. `gpu_bench` never submits more than 4 Mtexels at once.
 - The Vulkan validation layers report two errors that come from the game's own calls: `VUID-vkCmdDraw-None-09600` and a write-after-write hazard between two copies.
+
+### Frame limit
+
+The game measures how long each frame took, but it never advances less than 1/60 s (nor more than 1/15 s) per frame, so above 60 FPS it runs fast: 1.35 times at 81 FPS.
+Its own 30 FPS option works; its 60 FPS option relied on the phone's display. The port therefore limits the game to 60 FPS (`tools/common/frame_limit.hpp`, called
+from `limit_frame` in `vulkan.cpp`). It sleeps before `vkAcquireNextImageKHR`, because the game holds its queue mutex while it presents. On Windows the layer serializes
+queue calls with a mutex of its own, so there `sh<>` waits before taking it and other threads can keep submitting (`tests/test_cola.cpp`). Deadlines are absolute, and a
+frame more than one period late starts a new series. When the display itself runs at about 60 Hz and presentation waits for it, the display sets the pace and the limit
+stays 1 % above, so that two close rates do not repeat a frame every few seconds.
 
 ### Render resolution
 
@@ -137,6 +152,6 @@ The full suite (`scripts/reproduce.sh`) needs the user's game files, Ghidra, the
 
 - The A15 raises SIGBUS on memory accesses with a misaligned SP and on misaligned exclusive or ordered accesses. Unicorn does not.
 - Unicorn's default AArch64 model lacks LSE atomics; the tests select the "max" CPU.
-- When the GPU runs out of system memory, amdgpu rejects submissions from every program, so the desktop session can die too. That is why the port reports 4 GB of RAM to
-  the game (which selects its low-memory mode), limits its allocations and, in the test scripts, runs `memwatch.py`.
-- niri drops an unfocused window to about 1 fps. Measurements use `PB3_PRESENT=mailbox`.
+- When the GPU runs out of system memory, amdgpu rejects submissions from every program, so the desktop session can die too. That is why the port reports less than
+  4 GiB of RAM to the game (which then reserves about 1 GB less, section 6), limits its allocations and, in the test scripts, runs `memwatch.py`.
+- niri drops an unfocused window to about 1 fps. Measurements use `PB3_PRESENT=mailbox`, plus `PB3_FPS=0` when they measure what a frame costs.

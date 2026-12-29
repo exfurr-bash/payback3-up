@@ -150,6 +150,11 @@ nota = "cierra lo que esté abierto encima de la pausa: lista (AIR DROP, BUY AMM
 sig = "0x6c:4b6dd6690b63c5be"
 addr = 0x313144
 
+[functions.fnAdBreak]
+nota = "pausa publicitaria (u8: hay anuncio que poner): sin anuncio, abre el aviso de la tienda; vuelve a poner el contador en 8 minutos"
+sig = "0x15c:775a77d035bbaeaf"
+addr = 0x294eb0
+
 [functions.fnLaunchSample]
 nota = "la prueba de cohetes lee la velocidad inicial al entrar desde rLaunchSample"
 sig = "0x1d0:fede69358d3439a2"
@@ -673,6 +678,36 @@ nota = "u8: otro aviso abierto encima de la pausa"
 refs = ["0x4c:a95d929ad96827cf#0", "0x6c:4b6dd6690b63c5be#0", "0x90:02f722246cc6f6b0#0"]
 addr = 0x3056819
 
+[datos.kPopupSecond]
+nota = "char[128]: texto del segundo botón de ese aviso, el de la izquierda; vacío: solo tiene uno"
+refs = ["0xc8:20ac651327abb8ac#5", "0x180:0ad51a50435e4b2d#10", "0xc5c:8c1879556c5f1c8d#34"]
+addr = 0x3056760
+
+[datos.kPopupThird]
+nota = "char[128]: texto del tercer botón de ese aviso; vacío: no lo tiene"
+refs = ["0x4c:b2507dd6a54dc7a9#1", "0x180:0ad51a50435e4b2d#20", "0xc5c:8c1879556c5f1c8d#37"]
+addr = 0x30568b0
+
+[datos.kRoomError]
+nota = "i32: 1 o 2, no se pudo entrar en una sala: el menú abierto enseña un aviso de un botón y lo pone a 0"
+refs = ["0xe8:67f85c2f1bfa1f67#9", "0xf8:0aa54036741ea106#0", "0x164:f7f3f8992322fc88#0"]
+addr = 0x2c481b8
+
+[datos.kAdTimer]
+nota = "i32: milisegundos hasta la siguiente pausa publicitaria"
+refs = ["0x94:3e17e6c8568045de#3", "0x13c:c405b8a952aac371#0", "0x15c:775a77d035bbaeaf#5"]
+addr = 0x3050fe8
+
+[datos.kAdBreak]
+nota = "u8: ha llegado la hora de la pausa publicitaria"
+refs = ["0x13c:c405b8a952aac371#10", "0x168:d0fce44dad05a2dc#15", "0x194:2b71a212f2203a68#0"]
+addr = 0x3050f10
+
+[datos.kAdReady]
+nota = "u8: hay un anuncio que poner en ella (HW_CanShowInterstitial)"
+refs = ["0x168:d0fce44dad05a2dc#6", "0x194:2b71a212f2203a68#1", "0x22c:52413b485a502d06#12"]
+addr = 0x3050f14
+
 [campos.oF7HP]
 refs = ["0x378:701f68d89001bf1b@4:26dd69682c674bed", "0x9450:fcac9ce79ce3e796@6:9e8504fcbdf2e40f"]
 valor = 0x600
@@ -913,6 +948,21 @@ nota = "registro con cuántas filas hay en list_end"
 refs = ["0xc04:35f2f9e1adfa1a09@4:fdacbd90cd74816c-21.rn", "0xc04:35f2f9e1adfa1a09@4:5e6aef20f305b1e7-21.rn"]
 valor = 0x15
 
+[campos.kPopupRegX]
+nota = "registro con la x del toque en popup_buttons (-1 ninguno)"
+refs = ["0xc5c:8c1879556c5f1c8d@4:3e79840187ffb90e.rn"]
+valor = 0x1c
+
+[campos.kPopupRegY]
+nota = "registro con la y del toque en popup_buttons"
+refs = ["0xc5c:8c1879556c5f1c8d@4:52a5d56e70125772.rn"]
+valor = 0x1b
+
+[campos.kPopupRegSecond]
+nota = "registro en popup_buttons: su bit 0 es 0 si han tocado el segundo botón"
+refs = ["0xc5c:8c1879556c5f1c8d@4:e27653424571b025.rd"]
+valor = 0x14
+
 [puntos.rF7AfterCollision]
 ref = "0x218:5ac17c420fc54613@4:e7d73f7687604d3e"
 addr = 0x367e4c
@@ -1117,6 +1167,11 @@ nota = "panel de colocación del AIR DROP: CANCEL"
 tras = true
 ref = "0x5ec:b9e2e132263c9d94@4:2c9d94e7c2345f0a"
 addr = 0x1b0a3c
+
+[puntos.rAdBreakDone]
+nota = "partida: sigue sin abrir la pausa"
+ref = "0x46c0:5a944c8c62436af5@4:ec4e195a1050e329"
+addr = 0x2ef0f4
 
 [puntos.rLaunchSample]
 nota = "retorno de la llamada que sigue a la inicialización de la velocidad del cohete"
@@ -1563,6 +1618,30 @@ nota = "avisos que explican los controles táctiles"
 destino = "ret"
 ref = "0x1284:6cdce24f380e941b@4:4dd18658d000d9a4"
 addr = 0x2fac0c
+
+[enganches.shop_popup]
+nota = "abre el aviso que invita a comprar en la tienda, y ningún otro"
+destino = "ret"
+ref = "0xc8:20ac651327abb8ac@4:5457b168c7ef2d39"
+addr = 0x313018
+
+[enganches.ad_break]
+nota = "partida: empieza la pausa publicitaria; el juego aún no se ha parado"
+destino = "rAdBreakDone"
+ref = "0x46c0:5a944c8c62436af5@4:7a21106fde99a4e6"
+addr = 0x2ed804
+
+[enganches.ad_countdown]
+nota = "HUD: dibuja la cuenta atrás de la pausa publicitaria, y nada más"
+destino = "ret"
+ref = "0x194:2b71a212f2203a68@4:85b3c1793657b822"
+addr = 0x29cc68
+
+[enganches.popup_buttons]
+nota = "aviso (kPausePopup): botones dibujados y toque sin mirar; s9, s11, s10, s12: el principal (x0, y0, x1, y1)"
+destino = "-"
+ref = "0xc5c:8c1879556c5f1c8d@4:3e79840187ffb90e"
+addr = 0x312c98
 
 [enganches.menu_graphics]
 nota = "¿es Gráficos en la pausa? (tabla)"

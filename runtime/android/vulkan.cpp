@@ -50,6 +50,8 @@
 #include <vector>
 
 #include "android.hpp"
+#include "frame_limit.hpp"
+#include "gpu_limit.hpp"
 #include "target.hpp"
 #include "vk_fields.inc"
 
@@ -258,6 +260,7 @@ template <class PFN> PFN instance_proc(const char* n) { return reinterpret_cast<
 std::atomic<int> g_errors{0};
 #ifdef _WIN32
 std::mutex g_sw_mu;   // serializa las operaciones de cola del juego y de la swapchain virtual (antes que g_mu)
+void limit_frame();
 #endif
 template <int I> void sh(Ctx* c) {
     Entry& e = g_e[I];
@@ -266,6 +269,8 @@ template <int I> void sh(Ctx* c) {
         return name.starts_with("vkQueue") || name == "vkDeviceWaitIdle" || name == "vkAcquireNextImageKHR" ||
                name == "vkCreateSwapchainKHR" || name == "vkDestroySwapchainKHR";
     }(e.name);
+    static const bool acquires = std::string_view(e.name) == "vkAcquireNextImageKHR";
+    if (acquires) limit_frame();   // antes de g_sw_mu: si no, los vkQueueSubmit de otros hilos esperarían también
     std::unique_lock queue_lock(g_sw_mu, std::defer_lock);
     if (uses_queue) queue_lock.lock();
 #endif
@@ -623,6 +628,7 @@ std::vector<VkPresentModeKHR> g_modes;
 VkSurfaceCapabilitiesKHR g_caps{};
 VkSurfaceCapabilitiesKHR g_real_caps{};
 VkExtent2D window_extent();
+std::atomic<bool> g_vsync{true};   // la swapchain espera al monitor
 uint64_t sp_vkCreateAndroidSurfaceKHR(uint64_t* a, void* f) {
     auto* ci = reinterpret_cast<const VkAndroidSurfaceCreateInfoKHR*>(a[1]);
     vlog(fmt("vkCreateAndroidSurfaceKHR: window %s, flags 0x%x, pNext %s", ci->window ? "ANativeWindow" : "NULL", ci->flags, ci->pNext ? "≠NULL" : "NULL"));
@@ -993,6 +999,7 @@ uint64_t sp_vkCreateSwapchainKHR(uint64_t* a, void* f) {
             ch += fmt(" presentMode %s -> FIFO;", string_VkPresentModeKHR(ci.presentMode));
             ci.presentMode = VK_PRESENT_MODE_FIFO_KHR;
         }
+        g_vsync = ci.presentMode == VK_PRESENT_MODE_FIFO_KHR || ci.presentMode == VK_PRESENT_MODE_FIFO_RELAXED_KHR;
         if (ci.preTransform != VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR) {
             ch += fmt(" preTransform %s -> IDENTITY;", string_VkSurfaceTransformFlagBitsKHR(ci.preTransform));
             ci.preTransform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
@@ -1191,6 +1198,21 @@ uint64_t sp_vkCreateSwapchainKHR(uint64_t* a, void* f) {
     return RES(VK_SUCCESS);
 #endif
 }
+// Aquí y no al presentar: entonces el juego tiene tomado el mutex de su cola. Es donde ya espera a que haya una imagen libre.
+// Se llama sin ningún mutex de la capa (tests/test_cola.cpp): en Windows, desde sh<>.
+void limit_frame() {
+    if (!g_plat) return;
+    static const double limit = [] {   // PB3_FPS: otro límite, o 0 para medir sin él
+        const char* v = std::getenv("PB3_FPS");
+        char* end = nullptr;
+        const double n = v ? std::strtod(v, &end) : 60;
+        return v && (end == v || *end || !(n >= 0)) ? 60 : n;
+    }();
+    static FrameLimit pace;   // solo el hilo del juego adquiere imágenes
+    const int64_t now = std::chrono::nanoseconds(std::chrono::steady_clock::now().time_since_epoch()).count();
+    const int64_t due = pace.next(now, paced_fps(limit, g_vsync, g_plat->monitor_hz ? g_plat->monitor_hz() : 0));
+    if (due > now) sleep_ns(due - now);
+}
 #ifndef _WIN32
 uint64_t sp_vkDestroySwapchainKHR(uint64_t* a, void* f) {
     const auto device_handle = reinterpret_cast<VkDevice>(a[0]);
@@ -1246,6 +1268,7 @@ uint64_t sp_vkGetSwapchainImagesKHR(uint64_t* a, void* f) {
     return RES(r);
 }
 uint64_t sp_vkAcquireNextImageKHR(uint64_t* a, void* f) {
+    limit_frame();
     const auto dev = reinterpret_cast<VkDevice>(a[0]);
     const auto swapchain = (VkSwapchainKHR)a[1];
     auto* index = reinterpret_cast<uint32_t*>(a[5]);

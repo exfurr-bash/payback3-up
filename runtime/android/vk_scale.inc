@@ -46,7 +46,18 @@ VkExtent2D window_extent() {
 }
 
 uint64_t allocation_cap() {
-    static const uint64_t cap = (std::getenv("PB3_VRAM_MB") ? std::strtoull(std::getenv("PB3_VRAM_MB"), nullptr, 10) : 2600) << 20;
+    static const uint64_t cap = [] {   // la primera reserva llega con el dispositivo ya creado: g_phys es la GPU en uso
+        if (const char* mb = std::getenv("PB3_VRAM_MB")) return std::strtoull(mb, nullptr, 10) << 20;
+        VkPhysicalDeviceProperties gpu{};
+        VkPhysicalDeviceMemoryProperties memory{};
+        if (g_phys) {
+            instance_proc<PFN_vkGetPhysicalDeviceProperties>("vkGetPhysicalDeviceProperties")(g_phys, &gpu);
+            instance_proc<PFN_vkGetPhysicalDeviceMemoryProperties>("vkGetPhysicalDeviceMemoryProperties")(g_phys, &memory);
+        }
+        const int mb = auto_gpu_mb(g_plat ? g_plat->ram_mb : 0, gpu.deviceType, memory);
+        log(fmt("límite de memoria de GPU automático: %d MB (%s)", mb, gpu.deviceName));
+        return static_cast<unsigned long long>(mb) << 20;
+    }();
     return cap;
 }
 

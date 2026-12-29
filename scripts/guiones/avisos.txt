@@ -1,0 +1,82 @@
+# El aviso de la tienda no sale ni para la partida, y los demás avisos se cierran con el mando y el teclado. Cada "espera" es una
+# comprobación: si no se cumple, el juego se cierra con ERROR en stderr.txt. Formato: docs/GUION.md.
+0 espera u8 kMenu == 1 150
+0 espera i32 kMenuAnim == 256 30
+1.5 boton abajo a                       # PLAY
+1.6 boton arriba a
+1.8 espera i32 kMenuAnim == 256 10
+0.2 boton abajo a                       # CAMPAIGN
+0.3 boton arriba a
+0.4 espera u8 kMenu == 0 30
+0 espera u8 kMenu == 1 120
+0 espera i32 kMenuAnim == 256 10
+0.5 boton abajo dpdown                  # DONE
+0.6 boton arriba dpdown
+0.8 boton abajo a
+0.9 boton arriba a
+1 espera u8 kMenu == 0 30
+0 espera u8 kRunning == 1 60
+# Los últimos 30 segundos del contador: sigue bajando, y en la foto no sale su texto
+0 espera i32 kAdTimer > 0 10            # el juego lo carga poco después de empezar
+0.5 pon kAdTimer 24500
+2 foto sin_cuenta_atras
+2 espera i32 kAdTimer < 24000 1
+0 espera i32 kAdTimer > 15000 0
+# Se acaba el contador en partida: vuelve a 8 minutos, sin aviso ni pausa
+3 pon kAdTimer 1500
+5 espera i32 kAdTimer > 400000 1
+0 espera u8 kPausePopup == 0 1
+0 espera u8 kMenu == 0 1
+0 espera u8 kRunning == 1 1
+# El aviso de sala llena, de un botón, sobre la pausa: se cierra con B y con A, y la pausa sigue abierta
+0.1 boton abajo start
+0.2 boton arriba start
+0.3 espera u8 kMenu == 1 5
+1 pon kRoomError 1
+1.1 espera u8 kPausePopup == 1 2
+0.5 boton abajo b
+0.6 boton arriba b
+0.7 espera u8 kPausePopup == 0 1
+0.5 espera u8 kMenu == 1 0
+0 pon kRoomError 1
+0.1 espera u8 kPausePopup == 1 2
+0.5 boton abajo a
+0.6 boton arriba a
+0.7 espera u8 kPausePopup == 0 1
+0.5 espera u8 kMenu == 1 0
+# Con dos botones: la cruceta marca el de cancelar y Enter lo acepta
+0 pon kRoomError 1
+0.1 espera u8 kPausePopup == 1 2
+0.1 pon kPopupSecond 28494              # "No"
+0.3 boton abajo dpleft
+0.4 boton arriba dpleft
+0.5 foto dos_botones
+0.6 tecla abajo Return
+0.7 tecla arriba Return
+0.8 espera u8 kPausePopup == 0 1
+0.5 espera u8 kMenu == 1 0
+# El mismo aviso en partida, con A ya pulsada: no se cierra hasta soltarla y volver a pulsar
+0 boton abajo b
+0.1 boton arriba b
+0.2 espera u8 kMenu == 0 5
+0 espera u8 kRunning == 1 5
+0.5 boton abajo a
+0.8 pon kRunning 0
+0.8 pon kPausePopup 1
+1.4 espera u8 kPausePopup == 1 0
+0.1 boton arriba a
+0.4 espera u8 kPausePopup == 1 0
+0 boton abajo a
+0.1 boton arriba a
+0.2 espera u8 kPausePopup == 0 1
+0 espera u8 kRunning == 1 1
+# Escape lo cierra y no abre la pausa
+0.1 pon kRunning 0
+0.1 pon kPausePopup 1
+0.6 tecla abajo Escape
+0.7 tecla arriba Escape
+0.8 espera u8 kPausePopup == 0 1
+0.5 espera u8 kMenu == 0 0
+0 espera u8 kRunning == 1 1
+0.1 marca avisos_bien
+0.2 fin

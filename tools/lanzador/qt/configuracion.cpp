@@ -37,6 +37,30 @@ constexpr Nombre contextosConfig[]{
     {"aeronave", "Aeronave", "Aircraft"}, {"foto", "Modo Foto", "Photo mode"},
 };
 
+// Entero de port.toml con un valor que significa automático: en su lugar se lee "Automático (N)".
+class EnteroAutomatico : public QSpinBox {
+public:
+    EnteroAutomatico(int automatico, const QString &nombre) : automatico(automatico), nombre(nombre) {}
+    void renombrar(const QString &nuevo)
+    {
+        nombre = nuevo;
+        const QSignalBlocker bloquear(this);
+        setValue(value());   // vuelve a escribir el texto
+    }
+
+protected:
+    QString textFromValue(int v) const override { return v == automatico ? nombre : QSpinBox::textFromValue(v); }
+    int valueFromText(const QString &t) const override { return t == nombre ? automatico : QSpinBox::valueFromText(t); }
+    QValidator::State validate(QString &t, int &pos) const override
+    {
+        return t == nombre ? QValidator::Acceptable : QSpinBox::validate(t, pos);
+    }
+
+private:
+    const int automatico;
+    QString nombre;
+};
+
 QStringList lista(const QJsonValue &valor)
 {
     QStringList items;
@@ -198,6 +222,8 @@ void Configuracion::terminar(Motor::Salida salida)
         modelo = std::exchange(pendiente, {});
         if (modelo.contains("dispositivos"))
             dispositivos = lista(modelo.value("dispositivos"));
+        if (modelo.contains("limites_gpu"))
+            limitesGpu = modelo.value("limites_gpu").toObject();
         cambios = {};
         reconstruir();
         aviso->setText(guardando ? texto("Configuración guardada.", "Settings saved.") : QString());
@@ -389,7 +415,9 @@ void Configuracion::agregarCampo(QVBoxLayout *layout, const QJsonObject &opcion)
         mostrar = [check](const auto &v) { check->setChecked(v.toBool()); };
         connect(check, &QCheckBox::toggled, this, [this, campo](bool v) { definir(campo, v); });
     } else if (tipo == "entero") {
-        auto *spin = new QSpinBox;
+        const int defecto = opcion.value("defecto").toInt();
+        const bool automatico = id == "juego.memoria_mb" || id == "gpu.limite_mb";
+        auto *spin = automatico ? new EnteroAutomatico(defecto, texto("Automático (%1)", "Automatic (%1)").arg(defecto)) : new QSpinBox;
         spin->setRange(opcion.value("min").toInt(), opcion.value("max").toInt());
         spin->setKeyboardTracking(false);
         if (id == "ventana.dpi")
@@ -509,6 +537,12 @@ void Configuracion::actualizar()
     botonRecargar->setEnabled(!ocupado);
     if (campos.isEmpty())
         return;
+
+    if (auto *limite = dynamic_cast<EnteroAutomatico *>(campos.value("gpu.limite_mb").editor)) {
+        // Sin número si no se sabe qué GPU es, por ejemplo con un UUID.
+        const int mb = limitesGpu.value(valor(campos.value("gpu.dispositivo")).toString()).toInt();
+        limite->renombrar(mb ? texto("Automático (%1)", "Automatic (%1)").arg(mb) : texto("Automático", "Automatic"));
+    }
 
     const auto errores = modelo.value("errores").toObject();
     QHash<QString, QStringList> duenos;

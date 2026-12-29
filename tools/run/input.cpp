@@ -49,7 +49,8 @@ extern bool (*hook_ctl_begin)(rt::Ctx*), (*hook_ctl_look)(rt::Ctx*), (*hook_ctl_
     (*hook_ctl_end)(rt::Ctx*), (*hook_ctl_tap)(rt::Ctx*), (*hook_ctl_hold)(rt::Ctx*), (*hook_ctl_seat)(rt::Ctx*), (*hook_ctl_hud)(rt::Ctx*),
     (*hook_ctl_siren_a)(rt::Ctx*), (*hook_ctl_siren_b)(rt::Ctx*),
     (*hook_weapon_next)(rt::Ctx*), (*hook_weapon_prev)(rt::Ctx*), (*hook_ctl_hud_end)(rt::Ctx*), (*hook_ctl_trade)(rt::Ctx*),
-    (*hook_menu_item)(rt::Ctx*), (*hook_phrase)(rt::Ctx*), (*hook_ctl_popup)(rt::Ctx*), (*hook_load)(rt::Ctx*), (*hook_menu_graphics)(rt::Ctx*),
+    (*hook_menu_item)(rt::Ctx*), (*hook_phrase)(rt::Ctx*), (*hook_ctl_popup)(rt::Ctx*), (*hook_shop_popup)(rt::Ctx*), (*hook_ad_break)(rt::Ctx*), (*hook_ad_countdown)(rt::Ctx*), (*hook_popup_buttons)(rt::Ctx*),
+    (*hook_load)(rt::Ctx*), (*hook_menu_graphics)(rt::Ctx*),
     (*hook_hud_a)(rt::Ctx*), (*hook_hud_b)(rt::Ctx*), (*hook_minimap)(rt::Ctx*), (*hook_minimap_hit)(rt::Ctx*), (*hook_vehicle)(rt::Ctx*),
     (*hook_row_width)(rt::Ctx*), (*hook_row_begin)(rt::Ctx*), (*hook_menu_draw)(rt::Ctx*), (*hook_touch_limit)(rt::Ctx*), (*hook_pause_flat)(rt::Ctx*), (*hook_pause_tilted)(rt::Ctx*),
     (*hook_list_row_a)(rt::Ctx*), (*hook_list_row_b)(rt::Ctx*), (*hook_list_end)(rt::Ctx*), (*hook_map_icons)(rt::Ctx*), (*hook_map_icon_tap)(rt::Ctx*);
@@ -256,6 +257,9 @@ uint64_t player_object() {
     int obj = rd<int16_t>(g::kPlayers + g::pStride * (uint64_t)pl + g::pObject);
     return obj < 0 ? 0 : rd<uint64_t>(g::kObjects + 8 * (uint64_t)obj);
 }
+// Un aviso del juego con botones (los atiende popup_buttons). La tienda de monedas se abre por encima.
+bool popup_open() { return rt::g_base && rd<uint8_t>(g::kPausePopup) && !rd<uint8_t>(g::kCoinShop); }
+bool g_popup_cancel = false;   // con g_in_mu: Escape o B con uno abierto
 // El panel "How to play" del principio de un evento: sin menú ni control ni pausa, se cierra con un toque en cualquier
 // sitio. Enter y la A del mando dan ese toque (en el centro); el de soltar, al soltar la misma tecla.
 bool tap_to_continue(const Ev& e) {
@@ -267,7 +271,7 @@ bool tap_to_continue(const Ev& e) {
         return true;
     }
     if (name != "K:Return" && name != "K:Keypad Enter" && name != "P:a") return false;
-    if (!rt::g_base || photo_mode() || rd<uint8_t>(g::kMenu) || rd<uint8_t>(g::kRunning) || rd<int32_t>(g::kPaused) > 0) return false;
+    if (!rt::g_base || photo_mode() || rd<uint8_t>(g::kMenu) || rd<uint8_t>(g::kRunning) || rd<int32_t>(g::kPaused) > 0 || popup_open()) return false;
     held = name, touch(0, 1, 0.5f, 0.5f);
     log("toque para seguir con " + e.name);
     return true;
@@ -538,6 +542,7 @@ void action_event(const Ev& e) {
     if (g_map) { map_event(e, key); return; }
     if (!e.down) return;
     const bool wheel = key && e.name.rfind("Wheel ", 0) == 0, esc = e.name == (key ? "Escape" : "b");
+    if (esc && popup_open()) { g_popup_cancel = true; return; }
     if (rd<uint8_t>(g::kMenu)) {   // en los menús, volver y la rueda no dependen de las teclas elegidas
         if (bound(ControlContext::pause, key, "solo_mapa", e.name)) { g_map_req = true; return; }   // menu_draw lo hace si se ve el mapa
         if (esc && pause_panel()) { g_close_panel = true; return; }   // primero el panel; la pausa, con la siguiente
@@ -810,17 +815,20 @@ bool ctl_walk(rt::Ctx* c) {
 }
 // Menús. Las teclas son fijas: cambiar las de la partida no puede dejar los menús sin manejar.
 struct MenuKey { std::vector<std::string> src; uint32_t bit; uint64_t flag; Uint64 next = 0; int fired = 0; };
-uint32_t menu_buttons(bool sides = true) {   // con g_in_mu; sides: izquierda y derecha mueven lo del menú
+// Con g_in_mu. sides: izquierda y derecha mueven lo del menú; si no, salen como kLeft y kRight. opened: recién abierto, aunque
+// viniera otro menú justo antes.
+constexpr uint32_t kLeft = 0x2, kRight = 0x20;   // solo del port: nunca llegan al juego
+uint32_t menu_buttons(bool sides = true, bool opened = false) {
     static MenuKey keys[] = {
         {{"K:Up", "K:W", "P:dpup", "lefty-"}, 0x1, 0},
         {{"K:Down", "K:S", "P:dpdown", "lefty+"}, 0x10, 0},
-        {{"K:Left", "K:A", "P:dpleft", "leftx-"}, 0, g::kMenuLeft},
-        {{"K:Right", "K:D", "P:dpright", "leftx+"}, 0, g::kMenuRight},
+        {{"K:Left", "K:A", "P:dpleft", "leftx-"}, kLeft, g::kMenuLeft},
+        {{"K:Right", "K:D", "P:dpright", "leftx+"}, kRight, g::kMenuRight},
         {{"K:Return", "K:Keypad Enter", "K:Space", "P:a"}, 0x2000, 0},
     };
     static size_t last = 0;
     const Uint64 now = SDL_GetTicks();
-    const bool fresh = vk_frames() - last > 3;   // menú recién abierto: lo que ya venía pulsado no cuenta
+    const bool fresh = opened || vk_frames() - last > 3;   // menú recién abierto: lo que ya venía pulsado no cuenta
     last = vk_frames();
     uint32_t b = 0;
     for (MenuKey& k : keys) {
@@ -835,8 +843,8 @@ uint32_t menu_buttons(bool sides = true) {   // con g_in_mu; sides: izquierda y 
         if (fresh) k.next = UINT64_MAX;
         if (now < k.next) continue;
         k.next = k.bit == 0x2000 ? UINT64_MAX : now + (k.fired++ ? 110 : 400);   // aceptar no se repite
-        b |= k.bit;
         if (k.flag && sides) wr<uint8_t>(k.flag, 1);
+        else b |= k.bit;
         std::lock_guard<std::mutex> l(g_hover.mu);
         g_hover.active = false;
     }
@@ -1081,6 +1089,45 @@ bool ctl_hud(rt::Ctx* c) {
 }
 // Los avisos que explican los controles táctiles y esperan un toque (FUN_003f1908): los sustituye draw_help.
 bool ctl_popup(rt::Ctx*) { return true; }
+
+// El aviso que invita a comprar en la tienda: aquí no hay tienda. Sin abrirlo, el juego sigue como tras CONTINUAR.
+bool shop_popup(rt::Ctx*) { return true; }
+// Pausa publicitaria en partida. Sin anuncio que poner, el juego se pararía para ese aviso y al cerrarlo abriría la pausa: se
+// deja el contador como lo deja él y se sigue jugando. No toca lo que se responde sobre anuncios: con uno, todo sigue igual.
+bool ad_break(rt::Ctx* c) {
+    if (rd<uint8_t>(g::kAdReady)) return false;
+    ask(c, g::fnAdBreak, 0);
+    wr<uint8_t>(g::kAdBreak, 0);
+    return true;
+}
+// "Ad break in m:ss" anuncia una pausa que aquí no llega. Solo se deja de dibujar: el contador sigue. A cero y con un anuncio
+// listo, el juego enseña ahí otro contador, que no se toca.
+bool ad_countdown(rt::Ctx*) { return rd<int32_t>(g::kAdTimer) > 0; }
+// Los demás avisos (FUN_004122d8), en la partida o en la pausa: el juego solo los atiende con el dedo. Con dos botones, el
+// principal está a la derecha y el de cancelar a la izquierda, del mismo tamaño y centrados. A o Enter pulsan el marcado; B o
+// Escape, el de cancelar o el único que haya.
+// shortcut: con tres botones solo vale el dedo o el ratón; esos avisos ofrecen un anuncio y el port no tiene ninguno.
+bool popup_buttons(rt::Ctx* c) {
+    static size_t last = 0;
+    static bool second = false;   // el marcado
+    std::lock_guard<std::recursive_mutex> l(g_in_mu);
+    const bool opened = vk_frames() - last > 3;
+    last = vk_frames();
+    if (opened) second = g_popup_cancel = false;
+    const bool cancel = std::exchange(g_popup_cancel, false);
+    if (!popup_open() || rd<uint8_t>(g::kPopupThird)) return false;
+    const uint32_t b = menu_buttons(false, opened);
+    const bool two = rd<uint8_t>(g::kPopupSecond);
+    if (b & (kLeft | kRight)) second = two && b & kLeft;
+    const float x0 = rt::lane<float>(c->vr[9], 0), y0 = rt::lane<float>(c->vr[11], 0);
+    const float x1 = rt::lane<float>(c->vr[10], 0), y1 = rt::lane<float>(c->vr[12], 0), w = (float)device().width;
+    draw_box(c, second ? w - x1 : x0, y0, second ? w - x0 : x1, y1, 0x00ffffff, 0x50ffffff);
+    if (!cancel && !(b & 0x2000)) return false;
+    if (two && (cancel || second)) c->x[g::kPopupRegX] = (uint32_t)-1, c->x[g::kPopupRegSecond] = 0;
+    else c->x[g::kPopupRegX] = (uint32_t)(int32_t)((x0 + x1) / 2), c->x[g::kPopupRegY] = (uint32_t)(int32_t)((y0 + y1) / 2);
+    log(std::string("aviso: botón ") + (two && (cancel || second) ? "de cancelar" : "principal"));
+    return false;
+}
 
 // Iconos en el mundo: asientos, gente, eventos. FUN_002fd568 devuelve lo lejos del toque que está cada uno, -1 si
 // no le han dado, y el juego se queda con el menor. Aquí cada acción elige el suyo: primero por clase, luego el más
@@ -1508,6 +1555,7 @@ void input_init(const Config& cfg, SDL_Window* win, const std::string& out) {
     hook_radio_pcm = radio_pcm;
     hook_weapon_next = weapon_next, hook_weapon_prev = weapon_prev, hook_ctl_hud_end = ctl_hud_end, hook_ctl_trade = ctl_trade;
     hook_menu_item = menu_item, hook_phrase = phrase, hook_ctl_popup = ctl_popup, hook_load = load, hook_menu_graphics = menu_graphics;
+    hook_shop_popup = shop_popup, hook_ad_break = ad_break, hook_ad_countdown = ad_countdown, hook_popup_buttons = popup_buttons;
     hook_terrain_updated = terrain_updated;
     hook_hud_a = hud_a, hook_hud_b = hud_b, hook_minimap = minimap, hook_minimap_hit = minimap_hit, hook_vehicle = vehicle;
     hook_menu_draw = [](rt::Ctx* c) {
