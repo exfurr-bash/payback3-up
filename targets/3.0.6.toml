@@ -913,6 +913,30 @@ nota = "registro con cuántas filas hay en list_end"
 refs = ["0xc04:35f2f9e1adfa1a09@4:fdacbd90cd74816c-21.rn", "0xc04:35f2f9e1adfa1a09@4:5e6aef20f305b1e7-21.rn"]
 valor = 0x15
 
+[puntos.rF7AfterCollision]
+ref = "0x218:5ac17c420fc54613@4:e7d73f7687604d3e"
+addr = 0x367e4c
+
+[puntos.rF7AfterProjectile]
+ref = "0x2ac0:16d160afa19c68c9@4:73babc2ef0b37451"
+addr = 0x2c0f2c
+
+[puntos.rF7AfterSpray]
+ref = "0x11e8:562abd906c620bb3@4:d7a9f7359f879b0d"
+addr = 0x355070
+
+[puntos.rF7AfterStun]
+ref = "0x11e8:562abd906c620bb3@4:a4e959113db62e67"
+addr = 0x355080
+
+[puntos.rF7AfterBlast]
+ref = "0xcb8:32594d298f4a7655@4:00966c94c2340ab4"
+addr = 0x2b0c18
+
+[puntos.rF7AfterDriver]
+ref = "0x4a4:d26d3ca7b972386b@4:142c3acd26461990"
+addr = 0x2bc6c0
+
 [puntos.rF7StormStart]
 ref = "0x1688:cf575a4b7577e019@4:667234ac19579a17"
 addr = 0x40ebec
@@ -1114,6 +1138,36 @@ addr = 0x1f0c64
 nota = "después de esperar a que se cierre el panel de compartir de Android"
 ref = "0x248:ce7353996dfed058@4:4c0d92bb82e18d13"
 addr = 0x32a348
+
+[enganches.f7_fall_collision]
+destino = "rF7AfterCollision"
+ref = "0x218:5ac17c420fc54613@4:4e9f16f4deab130e"
+addr = 0x367e34
+
+[enganches.f7_fall_projectile]
+destino = "rF7AfterProjectile"
+ref = "0x2ac0:16d160afa19c68c9@4:edc049d815c5cd97"
+addr = 0x2c0f14
+
+[enganches.f7_fall_spray]
+destino = "rF7AfterSpray"
+ref = "0x11e8:562abd906c620bb3@4:f5dcc16d8ebb2af6"
+addr = 0x35506c
+
+[enganches.f7_fall_stun]
+destino = "rF7AfterStun"
+ref = "0x11e8:562abd906c620bb3@4:105a436f855fd0d5"
+addr = 0x35507c
+
+[enganches.f7_fall_blast]
+destino = "rF7AfterBlast"
+ref = "0xcb8:32594d298f4a7655@4:23d6fda7a16a15d9"
+addr = 0x2b0c10
+
+[enganches.f7_fall_driver]
+destino = "rF7AfterDriver"
+ref = "0x4a4:d26d3ca7b972386b@4:a32007e48035d29b"
+addr = 0x2bc598
 
 [enganches.f7_coin_check]
 destino = "-"

@@ -2,6 +2,8 @@
 // game code, a display or a save. The guest here is a checked byte buffer.
 #include "f7.hpp"
 #include "target.hpp"
+#include "radio/guest.hpp"
+#include "radio/player.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -21,6 +23,18 @@
             std::abort();                                                                                                               \
         }                                                                                                                               \
     } while (0)
+namespace host::radio {
+Source selected = Source::game;
+int volume = -1, scans = 0, opens = 0;
+bool active = false;
+std::vector<Command> commands;
+Display display() { return {"F7", "demo", 2}; }
+void select(Source source, int level) { selected = source; volume = level; }
+bool open_folder() { ++opens; return true; }
+bool vehicle_radio_active() { return active; }
+void control(Command command) { commands.push_back(command); }
+void rescan() { ++scans; }
+} // namespace host::radio
 namespace host {
 namespace {
 constexpr uint64_t actor = 1;
@@ -61,7 +75,10 @@ struct {
 } g_capture;
 struct {
     std::string path;
+    host::radio::Settings radio;
 } g_cfg;
+bool g_dirty = false;
+int g_source = 0, g_music_volume = 100;
 struct {
     bool active() const { return false; }
 } g_binding_prompt;
@@ -246,6 +263,9 @@ void options() {
     CHECK(t.value(f7::engine) == 3 && t.value(f7::quality) == 3 && t.value(f7::diagnostics) && t.value(f7::language));
     t.change(f7::coins, 1);
     CHECK(!t.value(f7::coins));
+    std::istringstream v2("F7-UP-2 0 0 1 2 1 0 0 0 0 1 0 1 3 0 0 0 0 0 3 3 3 2 2 2 2 0 0 0 0 0 0 1 1 0 0");
+    CHECK(t.load(v2) && !t.value(f7::anti_ragdoll) && !t.value(f7::coins) && t.value(f7::engine) == 3 && t.value(f7::language));
+    t.change(f7::anti_ragdoll, 1);
     std::stringstream saved;
     t.save(saved);
     CHECK(s.load(saved) && s.settings == t.settings && !s.value(f7::coins));
@@ -488,6 +508,57 @@ void vehicle() {
     CHECK(boost.apply(x, z, 1, .05f, 3) && x * 60 <= 80.001f);
     CHECK(!boost.apply(x, z, 1, .5f, 3));
 }
+void anti_ragdoll() {
+    f7s = {};
+    globals[g::kF7SessionMode] = 0;
+    rt::st<int16_t>(actor + g::oF7HP, 100);
+    rt::st<uint64_t>(actor + g::oVehicle, 0);
+    f7_begin(nullptr, FOOT, actor);
+    CHECK(!f7_prevent_fall(actor, false));
+    f7_select(f7::anti_ragdoll, 1);
+    CHECK(f7_prevent_fall(actor, false) && !f7_protected(actor));
+    CHECK(!f7_prevent_fall(actor + 1, false) && !f7_prevent_fall(actor, true));
+    paused = true;
+    CHECK(!f7_prevent_fall(actor, false));
+    paused = false;
+    globals[g::kF7SessionMode] = 2;
+    CHECK(!f7_prevent_fall(actor, false));
+    globals[g::kF7SessionMode] = 0;
+    rt::st<uint64_t>(actor + g::oVehicle, 42);
+    CHECK(!f7_prevent_fall(actor, false));
+    f7_begin(nullptr, DRIVE, actor);
+    CHECK(f7_prevent_fall(actor, true) && !f7_prevent_fall(actor, false));
+    rt::st<int16_t>(actor + g::oF7HP, 0);
+    CHECK(!f7_prevent_fall(actor, true));
+    f7_select(f7::anti_ragdoll, 1);
+    rt::st<int16_t>(actor + g::oF7HP, 50);
+    CHECK(!f7_prevent_fall(actor, true));
+}
+void radio_controls() {
+    using namespace f7;
+    f7s = {};
+    f7_select(radio_folder, 1);
+    f7_select(radio_refresh, 1);
+    CHECK(radio::opens == 1 && !radio::scans && !g_dirty);
+    f7_select(radio_source, 1);
+    CHECK(radio::selected == radio::Source::folder && g_dirty && g_source == int(radio::selected));
+    f7_select(radio_refresh, 1);
+    f7_select(radio_volume, -1);
+    CHECK(radio::scans == 1 && radio::volume == 90 && g_music_volume == 90);
+    f7_select(radio_next, 1);
+    CHECK(radio::commands.empty());
+    radio::active = true;
+    f7_select(radio_previous, 1);
+    f7_select(radio_next, 1);
+    f7_select(radio_toggle, 1);
+    using C = radio::Command;
+    CHECK((radio::commands == std::vector{C::previous, C::next, C::toggle}));
+    HelpLines lines;
+    f7_radio_status(lines);
+    CHECK(lines.at(1).second == "2" && lines.back().second == "demo");
+    f7_select(radio_source, -1);
+    CHECK(radio::selected == radio::Source::game);
+}
 } // namespace
 } // namespace host
 int main() {
@@ -497,5 +568,7 @@ int main() {
     host::player();
     host::vehicle();
     host::sky_and_damage();
-    std::puts("F7: input, menu, settings, local coins, graphics, simulated actors, weather and damage OK");
+    host::anti_ragdoll();
+    host::radio_controls();
+    std::puts("F7: input, menu, settings, local coins, graphics, simulated actors, weather, damage, anti-ragdoll and radio OK");
 }

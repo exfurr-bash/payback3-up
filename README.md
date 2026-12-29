@@ -6,7 +6,7 @@ Payback 3, the Android game, running natively on x86-64 Linux and Windows by rec
 
 ## F7 branch for 3.0.6
 
-Build from this checkout to use the [F7 mod menu](docs/F7.md) · [Português](docs/F7.md#português-brasil). Press **F7** or hold **Back / View** for half a second during play. **Infinite coins** starts enabled for local play. All other overrides start disabled. The upstream downloads below contain the original port.
+Build from this checkout to use the [F7 mod menu](docs/F7.md) · [Português](docs/F7.md#português-brasil). Press **F7** or hold **Back / View** for half a second during play. **Infinite coins** starts enabled for local play. All other overrides start disabled. Use **Player → Anti-ragdoll** for impacts or **Radio → F7 folder** to play your music in a vehicle. The upstream downloads below contain the original port.
 
 ## What it is, and what it is not
 
@@ -254,6 +254,10 @@ Backups stay under the launcher's data directory in `respaldos/partidas/`. The l
 
 ### Vehicle radio
 
+In this branch, choose **F7 → Radio → Radio source → F7 folder** and use **Open F7 folder**. Place one or more supported tracks in
+`~/Payback 3 Radio` (inside your home folder). Subfolders work too. Select **Rescan music** or wait up to 30 seconds, then drive with music enabled.
+F7 shares the source and volume with UP's audio options. Your existing library and station paths stay intact.
+
 Choose the source under *Options > Audio > Radio source*. **Game radio** is the default. **Local music** plays your library as a list and saves your
 position. **Custom stations** uses one folder per station, with at least five playable tracks in each. The *Station status* menu shows track counts
 and why a station is unavailable. Custom stations keep time while you listen to another station. The station clock and playback pause with the game
@@ -268,7 +272,7 @@ Use `orden = "aleatorio"` to shuffle the local playlist. Station folders are sea
 
 ```toml
 [radio]
-fuente = "local"                       # "juego", "local", or "estaciones"
+fuente = "local"                       # "juego", "f7", "local", or "estaciones"
 volumen = 80
 carpeta = ""                           # system Music folder
 incluir_subcarpetas = true

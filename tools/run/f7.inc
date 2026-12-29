@@ -6,7 +6,7 @@ struct F7Session {
     f7::Inventory inventory;
     f7::Events events;
     uint64_t storm_until = 0;
-    uint64_t pulse = 0, boost_log = 0;
+    uint64_t pulse = 0, boost_log = 0, fall_log = 0;
     uint64_t center_until = 0, actor = 0, generation = 0, requested = 0, until = 0, back_since = 0, notice_until = 0;
     Mode mode = NONE;
     int hp_peak = 0, coin_log = -1;
@@ -22,6 +22,8 @@ void f7_note(const std::string& message) {
     f7s.notice_until = SDL_GetTicks() + 2200;
     if (f7s.ui.value(f7::diagnostics)) std::fprintf(stderr, "[F7] %s\n", message.c_str());
 }
+#include "f7_radio.inc"
+
 void f7_init() {
     if (g_cfg.path.empty() || g_cfg.path == "/dev/null") return;
     f7s.config = g_cfg.path + ".f7";
@@ -53,6 +55,10 @@ void f7_open() {
 void f7_select(f7::Option option, int direction) {
     using namespace f7;
     auto& s = f7s.ui;
+    if (radio_row(option)) {
+        f7_radio_select(option, direction);
+        return;
+    }
     if (option == f7::close) {
         f7_close();
         return;
@@ -173,7 +179,7 @@ bool f7_event(const Ev& e) {
         s.next_page(1);
     else if (k == "Return" || k == "Keypad Enter" || k == "Space" || k == "a" || k == "Mouse Left")
         f7_select((f7::Option)s.row, 1);
-    else if ((k == "Backspace" || k == "x") && f7::entries[s.row].last)
+    else if ((k == "Backspace" || k == "x") && (f7::entries[s.row].last || s.row == f7::radio_source || s.row == f7::radio_volume))
         f7_select((f7::Option)s.row, -1);
     return true;
 }
@@ -193,8 +199,9 @@ void f7_draw(rt::Ctx* c) {
         std::string prefix = i == s.row ? ">  " : "    ";
         std::string text = s.tr(item.en, item.pt);
         if (i == f7::heal && f7s.mode != FOOT) text = s.tr("Repair now", "Reparar agora");
-        lines.emplace_back(prefix + text, s.label((f7::Option)i));
+        lines.emplace_back(prefix + text, f7::radio_row(i) ? f7_radio_label((f7::Option)i) : s.label((f7::Option)i));
     }
+    if (f7::radio_row(s.row)) f7_radio_status(lines);
     if (f7s.events.active && s.row >= f7::weather && s.row < f7::diagnostics) {
         const auto elapsed = SDL_GetTicks() - f7s.events.since;
         const auto duration = f7::durations[f7s.events.active];

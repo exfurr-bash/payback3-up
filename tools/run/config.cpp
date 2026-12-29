@@ -395,7 +395,7 @@ const std::vector<Spec>& schema() {
             c.radio.source = static_cast<radio::Source>(std::find(std::begin(radio::source_names), std::end(radio::source_names),
                                                                  v.items.front()) - radio::source_names);
         }, 0, 0, {{radio::source_names[0], "Radio del juego", "Game radio"}, {radio::source_names[1], "Música local", "Local music"},
-                  {radio::source_names[2], "Estaciones propias", "Custom stations"}});
+                  {radio::source_names[2], "Estaciones propias", "Custom stations"}, {radio::source_names[3], "Carpeta F7", "F7 folder"}});
         radio("volumen", integer, "100", "Volumen de radio (%)", "Radio volume (%)",
               "Volumen de la música local y de las estaciones propias.", "Volume for local music and custom stations.",
               [](Config& c, const Value& v) { c.radio.volume = number(v); }, 0, 100);

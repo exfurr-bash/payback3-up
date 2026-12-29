@@ -43,6 +43,8 @@
 
 // Puntos de enganche en el código del juego ([enganches] de targets/<versión>.toml); los define recomp/all/table.cpp, en generated/<versión>/.
 using CoinHook = bool (*)(rt::Ctx*);
+extern bool (*hook_f7_fall_collision)(rt::Ctx*), (*hook_f7_fall_projectile)(rt::Ctx*), (*hook_f7_fall_spray)(rt::Ctx*),
+    (*hook_f7_fall_stun)(rt::Ctx*), (*hook_f7_fall_blast)(rt::Ctx*), (*hook_f7_fall_driver)(rt::Ctx*);
 extern CoinHook hook_f7_coin_check, hook_f7_coin_pending, hook_f7_coin_overlay, hook_f7_coin_prompt, hook_f7_coin_display,
     hook_f7_coin_countdown, hook_f7_coin_menu, hook_f7_coin_tick, hook_f7_coin_prompt_a, hook_f7_coin_prompt_b, hook_f7_coin_prompt_c,
     hook_f7_coin_details, hook_f7_coin_hud, hook_f7_coin_available, hook_f7_coin_shortfall, hook_f7_coin_cost, hook_f7_coin_balance,
@@ -1497,6 +1499,11 @@ void input_init(const Config& cfg, SDL_Window* win, const std::string& out) {
     g_out = out;
     motion_methods();
     keyboard_methods();
+    hook_f7_fall_collision = [](rt::Ctx* c) { return f7_prevent_fall(c->x[19], false); };
+    hook_f7_fall_projectile = [](rt::Ctx* c) { return f7_prevent_fall(c->x[20], false); };
+    hook_f7_fall_spray = hook_f7_fall_stun = [](rt::Ctx* c) { return f7_prevent_fall(c->x[23], false); };
+    hook_f7_fall_blast = [](rt::Ctx* c) { return f7_prevent_fall(c->x[22], false); };
+    hook_f7_fall_driver = [](rt::Ctx* c) { return f7_prevent_fall(c->x[19], true); };
     hook_f7_coin_tick = f7_coin<8, true>;
     hook_f7_coin_prompt_a = hook_f7_coin_prompt_b = hook_f7_coin_prompt_c = hook_f7_coin_details = f7_coin<8>;
     hook_f7_coin_hud = hook_f7_coin_available = hook_f7_coin_shortfall = hook_f7_coin_cost = hook_f7_coin_balance = f7_coin<8>;

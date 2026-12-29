@@ -22,6 +22,7 @@ enum Option {
     recover,
     lethal,
     cooldown,
+    anti_ragdoll,
     coins,
     repair,
     engine,
@@ -37,6 +38,13 @@ enum Option {
     fog,
     tracing,
     hdr,
+    radio_source,
+    radio_folder,
+    radio_refresh,
+    radio_volume,
+    radio_previous,
+    radio_next,
+    radio_toggle,
     weather,
     daylight,
     event,
@@ -63,6 +71,7 @@ inline constexpr Entry entries[] = {{"Health", "Vida", 2},
                                     {"Restore after death", "Recuperar ao renascer", 1},
                                     {"One-hit projectiles", "Disparos letais", 1},
                                     {"No weapon delay", "Sem espera para atirar", 1},
+                                    {"Anti-ragdoll", "Anti-ragdoll", 1},
                                     {"Infinite coins", "Moedas infinitas", 1},
                                     {"Auto repair", "Reparo automatico", 3},
                                     {"Vehicle boost", "Potencia do motor", 3},
@@ -78,6 +87,13 @@ inline constexpr Entry entries[] = {{"Health", "Vida", 2},
                                     {"Volumetric fog", "Neblina volumetrica", 2},
                                     {"Path tracing", "Path tracing", 2},
                                     {"HDR", "HDR", 2},
+                                    {"Radio source", "Fonte do radio", 0},
+                                    {"Open F7 folder", "Abrir pasta do F7", 0},
+                                    {"Rescan music", "Atualizar musicas", 0},
+                                    {"Music volume", "Volume da musica", 0},
+                                    {"Previous track", "Faixa anterior", 0},
+                                    {"Next track", "Proxima faixa", 0},
+                                    {"Play / pause", "Tocar / pausar", 0},
                                     {"Weather", "Clima", 7},
                                     {"Time of day", "Hora do dia", 6},
                                     {"Timed event", "Evento", 6},
@@ -89,10 +105,12 @@ inline constexpr Entry entries[] = {{"Health", "Vida", 2},
                                     {"Reset F7 settings", "Restaurar ajustes F7", 0},
                                     {"Close", "Fechar", 0}};
 static_assert(std::size(entries) == count);
-inline constexpr int pages[] = {health, repair, quality, weather, diagnostics, count};
+inline constexpr int pages[] = {health, repair, quality, radio_source, weather, diagnostics, count};
+inline constexpr bool radio_row(int row) { return row >= radio_source && row < weather; }
 inline constexpr const char* titles[][2] = {{"Player", "Jogador"},
                                             {"Vehicle & camera", "Veiculo e camera"},
                                             {"Graphics", "Graficos"},
+                                            {"Radio", "Radio"},
                                             {"Weather & time", "Clima e hora"},
                                             {"Preferences", "Preferencias"}};
 inline constexpr int page_count = (int)std::size(titles);
@@ -173,19 +191,20 @@ struct State {
     }
     bool load(std::istream& in) {
         std::string tag;
-        if (!(in >> tag) || (tag != "F7-UP-1" && tag != "F7-UP-2")) return false;
+        if (!(in >> tag) || (tag != "F7-UP-1" && tag != "F7-UP-2" && tag != "F7-UP-3")) return false;
         auto values = defaults();
         for (int i = 0; i < count; i++) {
             if (tag == "F7-UP-1" && i == coins) continue;
+            if ((tag != "F7-UP-3" && i == anti_ragdoll) || radio_row(i)) continue;
             if (!(in >> values[i]) || values[i] < 0 || values[i] > entries[i].last) return false;
         }
         settings = values;
         return true;
     }
     void save(std::ostream& out) const {
-        out << "F7-UP-2";
-        for (auto v : settings)
-            out << " " << v;
+        out << "F7-UP-3";
+        for (int i = 0; i < count; ++i)
+            if (!radio_row(i)) out << " " << settings[i];
         out << "\n";
     }
 };

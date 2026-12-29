@@ -100,6 +100,23 @@ bool f7_storm_weather(rt::Ctx* c) {
     return false;
 }
 
+// Branch around the two knockdown writes or the driver's ejection only.
+// Damage, impulses, the passenger loop and scripted exits still run.
+bool f7_prevent_fall(uint64_t victim, bool driver) {
+    std::lock_guard<std::recursive_mutex> lock(g_in_mu);
+    if (!f7s.ui.value(f7::anti_ragdoll) || !victim || victim != f7s.actor || no_control() ||
+        rd<uint32_t>(g::kF7SessionMode) >= 2 || victim != player_object()) return false;
+    if (driver) {
+        if (f7s.mode != DRIVE && f7s.mode != STICK) return false;
+    } else if (f7s.mode != FOOT || rt::ld<uint64_t>(victim + g::oVehicle)) return false;
+    if (rt::ld<int16_t>(victim + g::oF7HP) <= 0) return false;
+    if (f7s.ui.value(f7::diagnostics) && SDL_GetTicks() >= f7s.fall_log) {
+        f7s.fall_log = SDL_GetTicks() + 1000;
+        std::fprintf(stderr, "[F7] Anti-ragdoll: prevented %s\n", driver ? "driver ejection" : "knockdown");
+    }
+    return true;
+}
+
 // Compare the victim with the live, locally controlled actor before reading
 // any of its fields. The same guard covers driver changes and cutscenes.
 bool f7_protected(uint64_t victim) {

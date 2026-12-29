@@ -89,6 +89,17 @@ bool same(const Playlist& a, const Playlist& b) {
         [](const Track& x, const Track& y) { return x.path == y.path && x.stamp == y.stamp; });
 }
 
+// Keep the F7 playlist separate from the existing Music library and user stations.
+fs::path f7_folder() {
+    const char* home = SDL_GetUserFolder(SDL_FOLDER_HOME);
+    if (!home || !*home) return {};
+    const auto path = from_utf8(home) / "Payback 3 Radio";
+    std::error_code ec;
+    fs::create_directories(path, ec);
+    if (ec || !fs::is_directory(path, ec)) return {};
+    return path;
+}
+
 class Player {
 public:
     Player(Settings settings, fs::path cache, fs::path state);
@@ -96,6 +107,12 @@ public:
     void select(Source source, int volume);
     void tick(bool running, bool vehicle);
     void control(Command command);
+    void rescan() {
+        std::lock_guard lock(mu_);
+        if (source_ == Source::game) return;
+        scan_requested_ = true;
+        changed_.notify_all();
+    }
     Display display();
     std::vector<std::string> station_status(bool spanish);
 
@@ -107,7 +124,7 @@ public:
 private:
     void decode(std::stop_token stop);
     void scan(std::stop_token stop, fs::path cache);
-    void publish(Library library);
+    void publish(Library library, bool folder);
     void plan();
     void save_local();
     void checkpoint();
@@ -122,8 +139,14 @@ private:
     std::shared_ptr<const Library> library_;
     std::map<fs::path, Stamp> failed_;
     bool scan_requested_ = false;
-    std::string saved_, persisted_;
-    uint64_t saved_frame_ = 0;
+    struct Bookmark {
+        std::string path;
+        uint64_t frame = 0;
+    };
+    std::array<Bookmark, 2> positions_;
+    std::array<std::string, 2> persisted_;
+    Bookmark& position() { return positions_[source_ == Source::folder]; }
+    fs::path position_path(size_t i) const { return i ? fs::path(state_).concat(".f7") : state_; }
     bool local_on_ = true;
     size_t station_ = 0; // library_->stations.size() es radio apagada
     Clock::time_point last_{};
@@ -139,8 +162,10 @@ private:
 
 Player::Player(Settings settings, fs::path cache, fs::path state) : settings_(std::move(settings)), state_(std::move(state)), cache_(std::move(cache)) {
     if (!state_.empty()) {
-        std::ifstream in(state_);
-        in >> saved_frame_ >> std::quoted(saved_);
+        for (size_t i = 0; i < positions_.size(); ++i) {
+            std::ifstream in(position_path(i));
+            in >> positions_[i].frame >> std::quoted(positions_[i].path);
+        }
     }
 }
 
@@ -161,39 +186,44 @@ const Playlist* Player::station() const {
 }
 
 void Player::save_local() {
-    if (source_ != Source::local || !plan_.playlist) return;
+    if (!playlist(source_) || !plan_.playlist) return;
     const auto& songs = plan_.playlist->tracks;
     const auto at = queue_.heard(plan_.generation, plan_.start);
     if (at.index >= songs.size()) return;
-    saved_ = utf8(songs[at.index].path);
-    saved_frame_ = at.frame;
+    position().path = utf8(songs[at.index].path);
+    position().frame = at.frame;
 }
 
 void Player::checkpoint() {
     if (state_.empty()) return;
-    std::ostringstream out;
+    // The Music library keeps its bookmark when you switch to the F7 folder.
+    std::array<Bookmark, 2> snapshot;
     {
         std::lock_guard lock(mu_);
         save_local();
-        if (saved_.empty()) return;
-        out << saved_frame_ << ' ' << std::quoted(saved_) << '\n';
+        snapshot = positions_;
     }
-    std::string text = std::move(out).str();
-    if (text != persisted_) {
-        store_file(state_, text);
-        persisted_ = std::move(text);
+    for (size_t i = 0; i < snapshot.size(); ++i) {
+        if (snapshot[i].path.empty()) continue;
+        std::ostringstream out;
+        out << snapshot[i].frame << ' ' << std::quoted(snapshot[i].path) << '\n';
+        std::string text = std::move(out).str();
+        if (text != persisted_[i]) {
+            store_file(position_path(i), text);
+            persisted_[i] = std::move(text);
+        }
     }
 }
 
 void Player::plan() {
     Plan p;
-    if (library_ && source_ == Source::local && local_on_ && !library_->local.tracks.empty()) {
+    if (library_ && playlist(source_) && local_on_ && !library_->local.tracks.empty()) {
         p.playlist = {library_, &library_->local};
         const auto& tracks = p.playlist->tracks;
-        const auto it = std::ranges::find_if(tracks, [&](const Track& t) { return utf8(t.path) == saved_; });
+        const auto it = std::ranges::find_if(tracks, [&](const Track& t) { return utf8(t.path) == position().path; });
         if (it != tracks.end()) {
             p.start.index = it - tracks.begin();
-            if (saved_frame_ < it->info.frames) p.start.frame = saved_frame_;
+            if (position().frame < it->info.frames) p.start.frame = position().frame;
             else p.start.index = (p.start.index + 1) % tracks.size();
         }
     } else if (source_ == Source::stations && vehicle_) {
@@ -216,6 +246,11 @@ void Player::select(Source source, int volume) {
     std::lock_guard lock(mu_);
     if (source == source_) return;
     save_local();
+    if ((source_ == Source::folder) != (source == Source::folder)) {
+        library_.reset();
+        station_ = 0;
+        local_on_ = true;
+    }
     source_ = source;
     custom_.store(source != Source::game, std::memory_order_release);
     if (source != Source::game && !library_) {
@@ -254,7 +289,7 @@ void Player::control(Command command) {
         do { station_ = station_ < size ? station_ + 1 : 0; }
         while (station_ < size && !station());
         plan();
-    } else if (source_ == Source::local) {
+    } else if (playlist(source_)) {
         if (command == Command::toggle) {
             save_local();
             local_on_ = !local_on_;
@@ -262,11 +297,11 @@ void Player::control(Command command) {
             const auto& list = library_->local.tracks;
             if (list.empty()) return;
             save_local();
-            const auto at = std::ranges::find_if(list, [&](const Track& t) { return utf8(t.path) == saved_; });
+            const auto at = std::ranges::find_if(list, [&](const Track& t) { return utf8(t.path) == position().path; });
             size_t next = 0;
             if (at != list.end()) next = (at - list.begin() + (command == Command::next ? 1 : list.size() - 1)) % list.size();
-            saved_ = utf8(list[next].path);
-            saved_frame_ = 0;
+            position().path = utf8(list[next].path);
+            position().frame = 0;
             local_on_ = true;
         }
         plan();
@@ -278,8 +313,9 @@ Display Player::display() {
     Display d;
     if (source_ == Source::game) return d;
     if (!library_) { d.indexing = true; return d; }
-    if (source_ == Source::local) {
-        d.empty = library_->local.tracks.empty();
+    if (playlist(source_)) {
+        d.tracks = library_->local.tracks.size();
+        d.empty = !d.tracks;
         d.off = !local_on_;
     } else if (const auto* s = station()) d.station = s->name;
     else {
@@ -296,6 +332,7 @@ Display Player::display() {
 std::vector<std::string> Player::station_status(bool spanish) {
     std::lock_guard lock(mu_);
     std::vector<std::string> lines;
+    if (source_ == Source::folder) return {spanish ? "Elige Estaciones personalizadas" : "Select Custom stations"};
     if (settings_.station_folders.empty()) {
         lines.emplace_back(spanish ? "Añade carpetas en port.toml" : "Add folders in port.toml");
         return lines;
@@ -325,8 +362,10 @@ std::vector<std::string> Player::station_status(bool spanish) {
     return lines;
 }
 
-void Player::publish(Library next) {
+void Player::publish(Library next, bool folder) {
     std::lock_guard lock(mu_);
+    if (folder != (source_ == Source::folder)) return; // source changed while scanning
+
     if (library_ && same(library_->local, next.local) && std::ranges::equal(library_->stations, next.stations, same)) return;
     const auto* prior = source_ == Source::stations ? station() : library_ ? &library_->local : nullptr;
     const bool was_off = library_ && !station();
@@ -353,6 +392,7 @@ void Player::scan(std::stop_token stop, fs::path cache) {
     while (!stop.stop_requested()) {
         std::unique_lock lock(mu_);
         changed_.wait_for(lock, stop, 2s, [&] { return scan_requested_; });
+        const bool folder = source_ == Source::folder;
         const bool scan_now = scan_requested_ || (custom_ && Clock::now() >= next);
         scan_requested_ = false;
         auto failed = scan_now ? failed_ : std::map<fs::path, Stamp>{};
@@ -362,11 +402,23 @@ void Player::scan(std::stop_token stop, fs::path cache) {
             try {
                 const auto start = SDL_GetTicks();
                 std::fprintf(stderr, "[radio] indexado inicio %llu ms\n", static_cast<unsigned long long>(start));
-                Library library = scanner.scan(settings_, failed, stop);
+                Settings settings = settings_;
+                if (folder) {
+                    auto path = f7_folder();
+                    if (path.empty()) {
+                        std::fprintf(stderr, "[radio] F7 folder unavailable\n");
+                        if (!stop.stop_requested()) publish({}, true);
+                        next = Clock::now() + 30s;
+                        continue;
+                    }
+                    settings.folder = utf8(path);
+                    settings.recursive = true;
+                }
+                Library library = scanner.scan(settings, failed, stop, folder ? ScanScope::local : ScanScope::all);
                 const auto end = SDL_GetTicks();
                 std::fprintf(stderr, "[radio] indexado fin %llu ms (%llu ms)\n",
                              static_cast<unsigned long long>(end), static_cast<unsigned long long>(end - start));
-                if (!stop.stop_requested()) publish(std::move(library));
+                if (!stop.stop_requested()) publish(std::move(library), folder);
             } catch (const std::exception& e) {
                 std::fprintf(stderr, "[radio] biblioteca: %s\n", e.what());
             }
@@ -453,6 +505,23 @@ void start(const Settings& settings, const fs::path& cache, const fs::path& stat
     select(settings.source, settings.volume);
 }
 void stop() { if (player()) player()->shutdown(); }
+void rescan() { if (player()) player()->rescan(); }
+
+bool open_folder() {
+    const auto path = f7_folder();
+    if (path.empty()) return false;
+    // Encode bytes for a local file URI. Never pass a pathname to the shell.
+    const auto bytes = path.generic_u8string();
+    std::string uri = "file://";
+    if (!bytes.empty() && bytes.front() != '/') uri += '/';
+    constexpr char hex[] = "0123456789ABCDEF";
+    for (unsigned char c : bytes) {
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+            c == '/' || c == ':' || c == '-' || c == '_' || c == '.' || c == '~') uri += char(c);
+        else { uri += '%'; uri += hex[c >> 4]; uri += hex[c & 15]; }
+    }
+    return SDL_OpenURL(uri.c_str());
+}
 void select(Source source, int volume) {
     if (!player()) return;
     player()->select(source, volume);

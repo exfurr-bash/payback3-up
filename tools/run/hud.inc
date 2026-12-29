@@ -68,7 +68,7 @@ constexpr int kBindingRows = kN * kContextCount;
 enum : uint32_t { kOwn = 0x9000, kLabel = kOwn, kKeyText = kLabel + kBindingRows, kPadText = kKeyText + kBindingRows,
                   kTxKeyboard = kPadText + kBindingRows, kTxPad, kTxMouseSpeed, kTxReset, kTxScreen, kTxWindowed, kTxFullscreen, kTxBorderless,
                   kTxHudSize, kTxHelpSize, kTxMapSize, kTxMinimal, kTxResetHud,
-                  kTxMusicSource, kTxGameRadio, kTxLocalMusic, kTxStations, kTxMusicVolume, kTxStationStatus, kTxStationBlank,
+                  kTxMusicSource, kTxGameRadio, kTxLocalMusic, kTxStations, kTxF7Folder, kTxMusicVolume, kTxStationStatus, kTxStationBlank,
                   kTxRender, kTxRenderSize, kTxRenderLocked,
                   kTxContext, kTxStationEntry = kTxContext + kContextCount };
 std::vector<std::string> g_station_text;
@@ -145,8 +145,8 @@ const char* port_phrase(uint32_t id) {
         s = vk_fixed_scene_scale() > 0 ? std::to_string(g_cfg.render_height ? g_cfg.render_height : h) + "p" : "Normal";
         if (w && h) s += " (" + std::to_string(w) + "x" + std::to_string(h) + ")";
     } else if (id >= kTxMusicSource && id <= kTxStationStatus) {
-        static const char* const en[] = {"Radio source", "Game radio", "Local music", "Custom stations", "Music volume (%)", "Station status"};
-        static const char* const es[] = {"Fuente de radio", "Radio del juego", "Música local", "Estaciones personalizadas", "Volumen de música (%)", "Estado de estaciones"};
+        static const char* const en[] = {"Radio source", "Game radio", "Local music", "Custom stations", "F7 folder", "Music volume (%)", "Station status"};
+        static const char* const es[] = {"Fuente de radio", "Radio del juego", "Música local", "Estaciones personalizadas", "Carpeta F7", "Volumen de música (%)", "Estado de estaciones"};
         s = tr(en[id - kTxMusicSource], es[id - kTxMusicSource]);
     } else if (id >= kOwn) {
         s = id == kTxKeyboard ? tr("Keyboard & mouse", "Teclado y ratón") : id == kTxPad ? tr("Gamepad", "Mando")
@@ -428,7 +428,7 @@ void draw_help(rt::Ctx* c) {
         if ((S | A | D | P) >> m & 1) {
             const auto key = both("radio", context);
             if (!key.empty()) {
-                if (g_cfg.radio.source == radio::Source::local) {
+                if (radio::playlist(g_cfg.radio.source)) {
                     lines.emplace_back(tr("Next song", "Canción siguiente"), key);
                     lines.emplace_back(tr("Previous song", "Canción anterior"), key + " (0.35-1.1 s)");
                     lines.emplace_back(tr("Local music on / off", "Encender o apagar música local"), key + " (1.1 s+)");
@@ -517,7 +517,7 @@ constexpr uint64_t kGraphics[2] = {g::kGraphicsMain, g::kGraphicsPause};
 std::vector<MenuRow> g_graphics[2];                  // las del juego, con el modo de ventana en primer lugar
 constexpr uint64_t kAudioMenus[] = {g::kAudioMain, g::kAudioPause};
 std::vector<MenuRow> g_audio_menu[2], g_station_menu[2];
-int32_t g_source_names[] = {kTxGameRadio, kTxLocalMusic, kTxStations, -1}, g_source = 0, g_music_volume = 100;
+int32_t g_source_names[] = {kTxGameRadio, kTxLocalMusic, kTxStations, kTxF7Folder, -1}, g_source = 0, g_music_volume = 100;
 int32_t g_station_dummy = 0, g_station_values[] = {kTxStationBlank, -1};
 int32_t g_screen_names[] = {(int32_t)kTxWindowed, (int32_t)kTxFullscreen, (int32_t)kTxBorderless, -1}, g_screen = 0;
 void install_menu() {

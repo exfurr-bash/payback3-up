@@ -6,8 +6,9 @@
 
 namespace host::radio {
 
-enum class Source { game, local, stations };
-inline constexpr const char* source_names[] = {"juego", "local", "estaciones"};
+enum class Source { game, local, stations, folder };
+inline constexpr bool playlist(Source s) { return s == Source::local || s == Source::folder; }
+inline constexpr const char* source_names[] = {"juego", "local", "estaciones", "f7"};
 inline constexpr std::size_t minimum_tracks = 5;
 
 struct Settings {

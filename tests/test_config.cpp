@@ -36,6 +36,9 @@ entrar = ["y",
     "x"] # entrar
 )toml";
     const auto c = host::parse_config(text);
+    const auto folder = host::parse_config(host::set_option(text, {"radio", "fuente", "\"f7\""}));
+    expect(folder.radio.source == host::radio::Source::folder && folder.radio.station_folders == c.radio.station_folders,
+           "F7 playlist preserves station folders");
     expect(c.radio.station_folders == std::vector<std::string>{"a[#],b", "ruta\\con\"comillas"} &&
            c.radio.station_names.empty(), "listas de radio con comentarios y caracteres entre comillas");
     expect(c.keys.at("saltar") == std::vector<std::string>{"J", "Space"} &&
