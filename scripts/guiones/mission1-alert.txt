@@ -1,0 +1,31 @@
+# Use a disposable copy of a Mission 1 checkpoint facing the marked door,
+# on foot with the rifle selected. See docs/F7.md. This resumes and saves.
+0 espera u8 kMenu == 1 150
+0 espera i32 kMenuAnim == 256 30
+0.5 tecla abajo Return
+0.6 tecla arriba Return
+0.7 espera u8 kMenu == 0 30
+0 espera u8 kRunning == 1 30
+0 espera i32 kObjectsAlive > 40 15
+0.1 foco si
+1.8 hud
+2 foto resumed
+2.5 marca resumed
+5 espera u8 kRunning == 1 4
+# Small camera correction for the reference position. Adjust for your save.
+0.1 raton -107 -12
+0.5 hud
+0.8 foto door
+1 marca trigger
+1.1 tecla abajo Mouse Left
+1.45 tecla arriba Mouse Left
+1.6 foto fired
+2.5 foto alert
+3.6 foto after
+4 hud
+5.5 foto late
+7.0 hud
+7.1 marca survived
+# This marker confirms the input loop is live. Check the alert in the images.
+10.0 marca responsive
+10.2 fin

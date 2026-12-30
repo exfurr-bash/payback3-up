@@ -5,9 +5,12 @@ This branch targets Payback 3 UP 0.8.5 and Payback 3 3.0.6. Keep real game files
 ## Current priorities
 
 - [x] Integrate UP 0.8.5. Use the same F7 profile for the texture converter and game, register F7 hooks with the stall monitor and preserve controller input priority for native dialogs.
-- [ ] Verify the Linux build, launcher cache, menu and radio with an isolated profile.
-- [ ] Build the Windows package and run the F7 simulation, installer, mock game and uninstall checks on a Windows runner. A real Windows playthrough with user-owned APKs remains a separate check.
-- [ ] Investigate [upstream issue #12](https://github.com/Ricky182771/payback3-up/issues/12). Compare the first campaign mission with and without F7. Record whether the boss alert actually occurred and whether the game stayed responsive.
+- [x] Check the Linux build and launcher cache. All 25 launcher tests passed. In an isolated profile, keyboard and simulated controller input worked, the tornado became active, and the radio indexed two silent test tracks and saved its settings.
+- [x] Compare Mission 1 in UP 0.8.5 and F7 using the [same checkpoint and input sequence](docs/F7.md#mission-1-alert-on-linux). The alert appeared in both builds at 1100 and 1650 MB on Intel Iris Xe. All four runs continued through the final marker.
+- [ ] Follow up on [upstream issue #12](https://github.com/Ricky182771/payback3-up/issues/12) with a trace or a reproduction on the affected HD 520. The cause of the crash is still unknown.
+- [x] Cross-compile the Windows launcher, runtime and F7 simulation. Run the simulation and the synthetic package test under Wine, including cache reuse, settings and save restoration.
+- [ ] Confirm the [Windows workflow](https://github.com/exfurr-bash/payback3-up/actions/workflows/windows.yml) on a native Windows runner, including installation and preservation of F7 profiles and radio files on uninstall.
+- [ ] Try a real Windows playthrough with user-owned APKs. The package test uses a simulated game.
 
 ## Next
 
