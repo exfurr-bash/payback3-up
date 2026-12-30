@@ -28,6 +28,7 @@
 #include <vector>
 
 #include "android/android.hpp"
+#include "guest_watch.hpp"
 #include "host.hpp"
 
 namespace host {
@@ -70,6 +71,7 @@ void feeder_main() {
             std::unique_lock<std::mutex> l(g_buf_mu);
             g_buf_cv.wait(l, [] { return g_playing && !g_suspended && g_reserve.size() < g_target; });
         }
+        rt::WatchHost watch("audio: alimentador");
         if (!rt::android::audio_pop(put_reserve)) std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
 }
@@ -127,6 +129,7 @@ void boost_audio_thread() {}
 void SDLCALL feed(void*, SDL_AudioStream*, int need, int) {
     if (need <= 0) return;
     boost_audio_thread();
+    rt::WatchHost watch("audio: petición de SDL");
     FeedClock clock(need);
     uint32_t before = (uint32_t)g_given.load();
 
@@ -178,6 +181,7 @@ void apply() {   // con g_mu
 }
 
 void start(int channels, int hz, bool playing) {
+    rt::WatchHost watch("audio: start");
     std::lock_guard<std::mutex> l(g_mu);
     g_playing = playing;
     if (!g_stream && playing) {
@@ -206,6 +210,7 @@ void start(int channels, int hz, bool playing) {
                       SDL_GetCurrentAudioDriver(), channels, hz, SDL_GetAudioFormatName(got.format), got.channels, got.freq, frames,
                       1000.0 * frames / got.freq, kReserveMs, 3 * 512000.0 / hz + kReserveMs + 1000.0 * frames / got.freq);
         g_info = b;
+        rt::host_note("audio", std::to_string(got.channels) + " canales a " + std::to_string(got.freq) + " Hz (" + SDL_GetCurrentAudioDriver() + ")");
         std::fprintf(stderr, "[audio] %s\n", b);
         if (g_rec_sdl) SDL_SetAudioPostmixCallback(dev, postmix, nullptr);
     }

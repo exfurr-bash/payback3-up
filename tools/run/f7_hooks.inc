@@ -1,7 +1,7 @@
 // Each hook runs just after a local read of the native unlimited flag.
 // Leave the profile, balance, save routines and manual pause controls alone.
 template <size_t Reg, bool Timer = false> bool f7_coin(rt::Ctx* c) {
-    std::lock_guard<std::recursive_mutex> lock(g_in_mu);
+    std::lock_guard lock(g_in_mu);
     const bool local = rd<uint32_t>(g::kF7SessionMode) < 2 && rd<uint8_t>(g::kF7ProfileActive);
     const bool enabled = local && f7s.ui.value(f7::coins);
     if (enabled && !c->x[Reg] && !rd<uint8_t>(g::kF7ProfileCoins)) c->x[Reg] = 1;
@@ -25,7 +25,7 @@ bool f7_sky(rt::Ctx* c) {
     const auto original = rd<uint32_t>(g::kF7SkyClock);
     f7::Sky sky;
     {
-        std::lock_guard<std::recursive_mutex> lock(g_in_mu);
+        std::lock_guard lock(g_in_mu);
         if (!f7s.actor || no_control()) return false;
         sky = f7s.events.sample(f7s.ui, original, SDL_GetTicks());
     }
@@ -65,7 +65,7 @@ thread_local StormFrame f7_attempt;
 bool f7_storm(rt::Ctx* c) {
     if (f7_attempt.context) return false;
     {
-        std::lock_guard<std::recursive_mutex> lock(g_in_mu);
+        std::lock_guard lock(g_in_mu);
         if (!f7s.storm_until || SDL_GetTicks() > f7s.storm_until || no_control() || !g_input_focused) return false;
         if (!f7s.actor || player_object() != f7s.actor) return false;
         f7s.storm_until = 0;
@@ -83,7 +83,7 @@ bool f7_storm(rt::Ctx* c) {
         wr<int32_t>(g::kF7StormForecast, forecast);
     }
     f7_attempt = {};
-    std::lock_guard<std::recursive_mutex> lock(g_in_mu);
+    std::lock_guard lock(g_in_mu);
     auto& s = f7s.ui;
     f7_note(active ? s.tr("Tornado active", "Tornado ativo") : s.tr("Try an open area on foot", "Tente a pe em area aberta"));
     return true;
@@ -103,7 +103,7 @@ bool f7_storm_weather(rt::Ctx* c) {
 // Branch around the two knockdown writes or the driver's ejection only.
 // Damage, impulses, the passenger loop and scripted exits still run.
 bool f7_prevent_fall(uint64_t victim, bool driver) {
-    std::lock_guard<std::recursive_mutex> lock(g_in_mu);
+    std::lock_guard lock(g_in_mu);
     if (!f7s.ui.value(f7::anti_ragdoll) || !victim || victim != f7s.actor || no_control() ||
         rd<uint32_t>(g::kF7SessionMode) >= 2 || victim != player_object()) return false;
     if (driver) {
@@ -127,18 +127,18 @@ bool f7_protected(uint64_t victim) {
     return (level == 1 || level == (foot ? 2 : 3)) && rt::ld<int16_t>(victim + g::oF7HP) > 0;
 }
 bool f7_impact(rt::Ctx* c, bool zero) {
-    std::lock_guard<std::recursive_mutex> lock(g_in_mu);
+    std::lock_guard lock(g_in_mu);
     if (!f7_protected(c->x[0])) return false;
     if (zero) c->x[0] = 0;
     return true;
 }
 bool f7_explosion(rt::Ctx* c) {
-    std::lock_guard<std::recursive_mutex> lock(g_in_mu);
+    std::lock_guard lock(g_in_mu);
     if (f7_protected(c->x[22]) && rt::lane<float>(c->vr[0], 0) > .999f) rt::set_scalar<float>(c->vr[0], 0);
     return false;
 }
 bool f7_shot(rt::Ctx* c, bool first) {
-    std::lock_guard<std::recursive_mutex> lock(g_in_mu);
+    std::lock_guard lock(g_in_mu);
     const auto victim = c->x[20];
     auto& fixed = c->x[first ? 21 : 19];
     if (!victim || !f7s.actor || no_control() || !static_cast<uint32_t>(fixed)) return false;

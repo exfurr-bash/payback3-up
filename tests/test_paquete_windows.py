@@ -111,7 +111,7 @@ def main():
                 for k, v in dentro.items():
                     z.writestr(k, v)
 
-        # El motor de verdad, sin GPU (las máquinas de GitHub no tienen) y sin texturas (son del juego).
+        # El motor de verdad, sin GPU ni su conversor (las máquinas de GitHub no tienen) y sin texturas (son del juego).
         arranque = t / "arranque.py"
         arranque.write_text("""
 import runpy, sys, types
@@ -128,6 +128,7 @@ def sin_texturas(ui, juego, lib):
     g["os"].makedirs(g["os"].path.dirname(marca), exist_ok=True)
     g["escribir_json"](marca, {})
 g["preparar_texturas"] = sin_texturas
+g["preparar_conversor"] = lambda *_: None
 import protocolo
 sys.exit(protocolo.main(m, sys.argv[1:]))
 """, encoding="utf-8")

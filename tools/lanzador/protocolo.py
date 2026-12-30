@@ -2,6 +2,9 @@
 
 estado no escribe. requisitos publica estado y comprobaciones. preparar acepta una ruta
 opcional y conserva la selección hasta extraerla. jugar exige una instalación lista.
+Los dos crean antes, si falta o cambió el controlador, el caché del conversor de texturas
+(etapa conversor). Si no se pudo compilar, terminan con el error conversor; se puede reintentar la misma
+operación o usar jugar sin-conversor, que no lo intenta. progreso con total null: no se sabe cuánto falta.
 SIGTERM cancela la preparación. Con PB3_LANZADOR_STDIN=1, cerrar stdin también cancela
 la operación. fin cierra la operación con el estado actual.
 
@@ -123,6 +126,9 @@ def interfaz(motor):
         def info(self, texto):
             self.registro(texto)
 
+        def reintentar_conversor(self, fallo):
+            raise fallo   # lo pregunta la ventana
+
         def plan(self, plan):
             self.registro(motor.texto_plan(plan))
             emitir("plan", **plan)
@@ -138,7 +144,7 @@ class Avance:
     def __call__(self, hecho, total, detalle=""):
         self.ui.control.comprobar()
         ahora = time.monotonic()
-        if hecho < total and ahora - self.ultimo < 0.12:
+        if total and hecho < total and ahora - self.ultimo < 0.12:
             return
         self.ultimo = ahora
         emitir("progreso", id=self.nombre, hecho=hecho, total=total, detalle=detalle)
@@ -147,7 +153,7 @@ class Avance:
         self.ui.registro(texto)
 
 
-def registrar_fallo(motor, ui, mensaje, registro=None):
+def registrar_fallo(motor, ui, mensaje, registro=None, **datos):
     ui.registro("ERROR: " + mensaje)
     if not registro and ui.log:
         registro = ui.log.name
@@ -156,7 +162,7 @@ def registrar_fallo(motor, ui, mensaje, registro=None):
             motor.escribir_json(os.path.join(motor.ESTADO, "ultimo-fallo.json"), {"registro": registro})
         except OSError:
             pass
-    emitir("error", detalle=mensaje, registro=registro)
+    emitir("error", detalle=mensaje, registro=registro, **datos)
 
 
 def herramienta_config(motor):
@@ -316,7 +322,12 @@ def ejecutar(motor, ui, accion, ruta, pedido):
         version, juego = motor.juego_preparado()
         sha = motor.leer_json(os.path.join(juego, "completo.json"))["so_sha256"]
         motor.crear_port_toml(version)
-        motor.jugar(ui, version, juego, motor.ruta_lib(version, sha))
+        lib = motor.ruta_lib(version, sha)
+        if ruta == "sin-conversor":
+            ui.registro("Se abre el juego sin el conversor de texturas compilado, a petición del usuario.")
+        else:
+            motor.preparar_conversor(ui, lib)
+        motor.jugar(ui, version, juego, lib)
 
 
 def abrir_registro(motor, escribir):
@@ -371,6 +382,9 @@ def iniciar(motor, accion, ruta):
                 else:
                     registrar_fallo(motor, ui, motor.error_de_disco(e))
                 codigo = 1
+            except motor.FalloConversor as e:
+                registrar_fallo(motor, ui, str(e), id="conversor")
+                codigo = 1
             except motor.Fallo as e:
                 registrar_fallo(motor, ui, str(e))
                 codigo = 1
@@ -395,7 +409,7 @@ def iniciar(motor, accion, ruta):
 def main(motor, args):
     acciones = ("estado", "requisitos", "preparar", "jugar", "config-leer", "config-guardar",
                 "radio-analizar", *GESTION_LOCAL)
-    if not args or args[0] not in acciones or len(args) > (2 if args[0] in ("preparar", "requisitos") else 1):
+    if not args or args[0] not in acciones or len(args) > (2 if args[0] in ("preparar", "requisitos") or args[1:] == ["sin-conversor"] and args[0] == "jugar" else 1):
         emitir("error", detalle="Operación desconocida del lanzador.", registro=None)
         emitir("fin", codigo=2, **estado(motor))
         return 2

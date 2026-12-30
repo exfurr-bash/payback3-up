@@ -4,9 +4,9 @@ Payback 3, the Android game, running natively on x86-64 Linux and Windows by rec
 
 > Unofficial fan project. No game files included.
 
-## Experimental F7 integration for UP 0.8.4
+## Experimental F7 integration for UP 0.8.5
 
-This branch combines F7 with Payback 3 UP 0.8.4 for game version **3.0.6**. We tested gameplay on Linux. Windows testing is still pending. For the regular F7 build, use [f7-3.0.6](https://github.com/exfurr-bash/payback3-up/tree/f7-3.0.6). Both branches build F7 into the port.
+This branch combines F7 with Payback 3 UP **0.8.5** for game version **3.0.6**. The texture converter and game share the same portable profile. UP's stall diagnostics also identify F7 callbacks. See the [testing checklist](TODO.md) for platform coverage. For the regular F7 build, use [f7-3.0.6](https://github.com/exfurr-bash/payback3-up/tree/f7-3.0.6). Both branches build F7 into the port.
 
 [Visit the F7 website](https://exfurr-bash.github.io/payback3-up/) · [Controls](https://exfurr-bash.github.io/payback3-up/#controls) · [Setup](https://exfurr-bash.github.io/payback3-up/#setup) · [Changelog](https://exfurr-bash.github.io/payback3-up/#changelog)
 
@@ -326,6 +326,7 @@ game code generated; see [docs/PORT-WINDOWS.md](docs/PORT-WINDOWS.md).
 - **"Falta el código del juego para arm64"**: you copied only `base.apk`. Copy every APK.
 - **"no admite texturas BC7"** or **"Vulkan no funciona"**: install the Vulkan driver for your GPU and check it with `vulkaninfo --summary`.
 - **The computer runs out of memory while preparing the game**: close other programs and choose fewer **Compiler threads** in the window, or run `PB3_TRABAJOS=1 ./payback3-up` in the terminal.
+- **"Compilando el conversor de texturas para tu GPU"** ("Compiling the texture converter for your GPU"): this happens once, and again after updating the graphics driver. Some drivers need several minutes. You can cancel; it starts over next time. If it fails, the launcher shows the reason and lets you retry or open the game anyway; then textures may be incomplete or loading may pause for a long time.
 - **Something stopped working after updating the port**: run `scripts/build.sh` and then `./payback3-up --reconstruir`.
 - **The game closes with an error**: open an issue with the output of `./payback3-up --diagnostico`.
 - **Windows: the preparation fails or stops for a long time while compiling**: an antivirus may be checking every file. Select **Resume**: it continues where it stopped.

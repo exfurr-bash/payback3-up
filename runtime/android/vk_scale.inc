@@ -84,7 +84,7 @@ const char* check_render_memory(const Swap& swap, VkExtent2D render) {
     const VkDeviceSize presentation = uint64_t(swap.ext.width) * swap.ext.height * 4 * swap.images.size();
     VkDeviceSize local;
     {
-        std::lock_guard<std::mutex> lock(g_mu);
+        std::lock_guard lock(g_mu);
         VkDeviceSize attachments = 0;
         for (const auto& [_, attachment] : g_attachment_memory) {
             const auto [w, h] = attachment.extent;
@@ -125,7 +125,7 @@ const char* scale_supported(const VkSwapchainCreateInfoKHR& swap, VkExtent2D tar
     if (swap.imageArrayLayers != 1 || swap.imageSharingMode != VK_SHARING_MODE_EXCLUSIVE || swap.flags)
         return "configuración de swapchain incompatible";
     {
-        std::lock_guard<std::mutex> lock(g_mu);
+        std::lock_guard lock(g_mu);
         if (g_queue_family.empty()) return "no hay una cola gráfica con presentación";
         family = g_queue_family.begin()->second;
         for (auto [queue, index] : g_queue_family)
@@ -169,7 +169,7 @@ void destroy_scaled_swap(VkDevice device, ScaledSwap& swap) {
         if (img.memory) D<PFN_vkFreeMemory>("vkFreeMemory")(device, img.memory, nullptr);
         freed += img.bytes;
     }
-    std::lock_guard<std::mutex> lock(g_mu);
+    std::lock_guard lock(g_mu);
     g_scaled_bytes -= freed;
 }
 
@@ -198,7 +198,7 @@ VkResult create_render_image(VkDevice device, const VkImageCreateInfo& info, con
     }
     if (type == UINT32_MAX) return device_local ? VK_ERROR_OUT_OF_DEVICE_MEMORY : VK_ERROR_FEATURE_NOT_PRESENT;
     {
-        std::lock_guard<std::mutex> lock(g_mu);
+        std::lock_guard lock(g_mu);
         const VkDeviceSize live = guest_allocated_bytes() + g_scaled_bytes;
         const uint32_t heap = memory.memoryTypes[type].heapIndex;
         if (live + req.size > allocation_cap()) return VK_ERROR_OUT_OF_DEVICE_MEMORY;
@@ -297,7 +297,7 @@ VkResult create_scaled_swap(VkDevice device, const VkSwapchainCreateInfoKHR& swa
 }
 
 RenderImage* scaled_image(VkSwapchainKHR swap, uint32_t index) {
-    std::lock_guard<std::mutex> lock(g_mu);
+    std::lock_guard lock(g_mu);
     const auto it = g_scaled_swaps.find(swap);
     return it == g_scaled_swaps.end() ? nullptr : &it->second.images[index];
 }

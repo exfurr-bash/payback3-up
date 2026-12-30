@@ -95,6 +95,31 @@ int main(int argc, char** argv) {
     expect(c.check(false, &total, &bytes) == 0 && total == 2, "check: todo bien");
     flip((std::streamoff)size - 5);
     expect(c.check(true, &total, &bytes) == 1 && !fs::exists(p), "check: encuentra y borra la dañada");
+
+    // El archivo suelto (el VkPipelineCache del conversor de la GPU): entero y de esta clave, o nada.
+    const std::string blob = dir + "/sub/conversor.bin", key = std::string("gpu\0driver", 10);
+    const std::vector<uint8_t> want(5003, 7);
+    std::vector<uint8_t> got;
+    auto says = [&](const std::string& k, const char* text) { const char* r = bc7::load_file(blob, k, &got); return r && std::strstr(r, text) && got.empty(); };
+    fs::remove_all(dir + "/sub");
+    expect(says(key, "no existe"), "archivo: no existe");
+    fs::create_directories(dir + "/sub");
+    std::ofstream(blob + ".tmp") << "lo que dejó un proceso cortado";
+    expect(says(key, "no existe"), "archivo: un temporal a medias no cuenta");
+    expect(bc7::store_file(blob, key, want) && !bc7::load_file(blob, key, &got) && got == want && !fs::exists(blob + ".tmp"), "archivo: se guarda y se lee");
+    expect(says("otro driver", "otro controlador"), "archivo: otra clave");
+    p = blob;
+    for (std::streamoff o : {0, 9, 20, 40, 60, 5050}) {
+        flip(o);
+        expect(bc7::load_file(blob, key, &got) && got.empty(), "archivo: un bit cambiado");
+        flip(o);
+    }
+    expect(!bc7::load_file(blob, key, &got), "archivo: deshecho el cambio, vale");
+    for (int n : {2000, 30, 0}) {
+        fs::resize_file(blob, n);
+        expect(says(key, "dañado"), "archivo: cortado");
+    }
+    expect(bc7::store_file(blob, key, want) && !bc7::load_file(blob, key, &got), "archivo: se rehace encima del dañado");
     std::printf("bc7: %s\n", g_bad ? "con fallos" : "correcto");
     return g_bad != 0;
 }

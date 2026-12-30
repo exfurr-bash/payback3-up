@@ -92,14 +92,10 @@ int load(const std::string& path, const Header& want, uint8_t* out) {
     close(fd);
     return ok ? 1 : -1;
 }
-bool store(const std::string& dir, const std::string& name, Header h, const uint8_t* data) {
-    static std::atomic<unsigned> serial{0};
-    size_t n = bc7_bytes((int)h.w, (int)h.h);
-    h.payload = murmur3(data, n, 1);
-    std::string tmp = dir + "/" + name + ".tmp." + std::to_string(getpid()) + "." + std::to_string(serial++);
-    int fd = open(tmp.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_BINARY, 0644);
+bool replace_file(const std::string& dir, const std::string& name, const std::string& tmp, int flags, const void* head, size_t head_n, const void* data, size_t n) {
+    int fd = open(tmp.c_str(), O_WRONLY | O_CREAT | flags | O_CLOEXEC | O_BINARY, 0644);
     if (fd < 0) return false;
-    bool ok = write_all(fd, &h, sizeof h) && write_all(fd, data, n) && !fsync(fd);
+    bool ok = write_all(fd, head, head_n) && write_all(fd, data, n) && !fsync(fd);
     ok = !close(fd) && ok;
     if (!ok) { unlink(tmp.c_str()); return false; }
     {
@@ -111,9 +107,42 @@ bool store(const std::string& dir, const std::string& name, Header h, const uint
     if (int d = open(dir.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC); d >= 0) fsync(d), close(d);
     return true;
 }
+bool store(const std::string& dir, const std::string& name, Header h, const uint8_t* data) {
+    static std::atomic<unsigned> serial{0};
+    size_t n = bc7_bytes((int)h.w, (int)h.h);
+    h.payload = murmur3(data, n, 1);
+    return replace_file(dir, name, dir + "/" + name + ".tmp." + std::to_string(getpid()) + "." + std::to_string(serial++), O_EXCL, &h, sizeof h, data, n);
+}
+struct FileHeader { char magic[8]; uint64_t bytes; Hash key, payload; };
+const char kFileMagic[8] = {'P', 'B', '3', 'P', 'I', 'P', '0', '1'};
 uint64_t us() { return (uint64_t)std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 
 }  // namespace
+
+const char* load_file(const std::string& path, const std::string& key, std::vector<uint8_t>* data) {
+    int fd = open(path.c_str(), O_RDONLY | O_CLOEXEC | O_BINARY);
+    if (fd < 0) return errno == ENOENT ? "no existe" : "no se puede leer";
+    FileHeader h;
+    struct stat st;
+    const char* problem = "está dañado";
+    if (!fstat(fd, &st) && read_all(fd, &h, sizeof h) && !std::memcmp(h.magic, kFileMagic, 8) && (uint64_t)st.st_size - sizeof h == h.bytes) {
+        data->resize(h.bytes);
+        if (read_all(fd, data->data(), h.bytes) && murmur3(data->data(), h.bytes, 1) == h.payload)
+            problem = h.key == murmur3(key.data(), key.size(), 0) ? nullptr : "es de otra GPU, otro controlador u otra versión del conversor";
+    }
+    close(fd);
+    if (problem) data->clear();
+    return problem;
+}
+bool store_file(const std::string& path, const std::string& key, const std::vector<uint8_t>& data) {
+    const fs::path p = path;
+    std::error_code ec;
+    fs::create_directories(p.parent_path(), ec);
+    FileHeader h{{}, data.size(), murmur3(key.data(), key.size(), 0), murmur3(data.data(), data.size(), 1)};
+    std::memcpy(h.magic, kFileMagic, 8);
+    // Temporal con nombre fijo: el que deje un proceso cortado lo pisa el siguiente.
+    return replace_file(p.parent_path().string(), p.filename().string(), path + ".tmp", O_TRUNC, &h, sizeof h, data.data(), data.size());
+}
 
 Cache::Cache(const std::string& dir) : dir_(dir + "/" + kEncoderName) {
     std::error_code ec;   // sin carpeta se sigue convirtiendo, solo que no se guarda

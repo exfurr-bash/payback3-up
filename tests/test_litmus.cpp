@@ -25,6 +25,8 @@
 
 namespace {
 
+const int kThreads = std::getenv("PB3_LITMUS_HILOS") ? std::atoi(std::getenv("PB3_LITMUS_HILOS")) : 4;   // par, hasta 32
+
 uint64_t fn(const char* name) {
     uint64_t a = rt::export_addr(name);
     if (!a) { std::fprintf(stderr, "no existe %s\n", name); std::exit(3); }
@@ -55,20 +57,20 @@ std::string t_prodcons() {
     struct Slot { int full, data; };
     alignas(64) static Slot s = {0, 0};
     constexpr int N = 200000;
-    long sum = 0;
+    int64_t sum = 0;
     std::thread p([] { gcall(rt::thread_ctx(), "produce", (uint64_t)&s, N); });
-    std::thread q([&] { sum = (long)gcall(rt::thread_ctx(), "consume", (uint64_t)&s, N); });
+    std::thread q([&] { sum = (int64_t)gcall(rt::thread_ctx(), "consume", (uint64_t)&s, N); });
     p.join();
     q.join();
-    long want = (long)N * (N + 1) / 2;
+    const int64_t want = (int64_t)N * (N + 1) / 2;
     return sum == want ? "" : "suma " + std::to_string(sum) + " (esperada " + std::to_string(want) + ")";
 }
 std::string t_counter(const char* f) {
     alignas(64) static long cnt;
     cnt = 0;
-    constexpr int T = 4, N = 1000000;
+    const int T = kThreads, N = 4000000 / T;
     std::vector<std::thread> th;
-    for (int i = 0; i < T; i++) th.emplace_back([f] { gcall(rt::thread_ctx(), f, (uint64_t)&cnt, N); });
+    for (int i = 0; i < T; i++) th.emplace_back([f, N] { gcall(rt::thread_ctx(), f, (uint64_t)&cnt, N); });
     for (auto& t : th) t.join();
     return cnt == (long)T * N ? "" : "contador " + std::to_string(cnt) + " (esperado " + std::to_string((long)T * N) + ")";
 }
@@ -86,9 +88,9 @@ std::string t_mp() {
 }
 std::string t_pthreads() {
     alignas(64) static long cnt = 0;
-    long r = (long)gcall(rt::thread_ctx(), "run_pthreads", (uint64_t)&cnt, 4, 250000);
-    if (r != 4L * 250000) return "run_pthreads devolvió " + std::to_string(r);
-    return cnt == 4L * 250000 ? "" : "contador " + std::to_string(cnt);
+    long r = (long)gcall(rt::thread_ctx(), "run_pthreads", (uint64_t)&cnt, kThreads, 250000);
+    if (r != kThreads * 250000L) return "run_pthreads devolvió " + std::to_string(r);
+    return cnt == kThreads * 250000L ? "" : "contador " + std::to_string(cnt);
 }
 
 // Tarea 6: shims que llaman de vuelta al invitado.
@@ -131,11 +133,19 @@ std::string t_trylock() {
     return r == 0 ? "" : "fallo en el paso " + std::to_string(r) + " (ver litmus.c, 7d)";
 }
 std::string t_rwlock() {
-    constexpr int T = 4, N = 40000;
+    const int T = kThreads, N = 160000 / T / 8 * 8;
     long r = (long)gcall(rt::thread_ctx(), "rwlock_test", T, N);
     long cnt = r / 100, maxr = r % 100, want = (long)T * (N / 8);
     if (cnt != want) return "contador de escritores " + std::to_string(cnt) + " (esperado " + std::to_string(want) + ")";
     return maxr >= 2 ? "" : "nunca hubo dos lectores a la vez (máximo " + std::to_string(maxr) + ")";
+}
+std::string t_static_reuse() {
+    return gcall(rt::thread_ctx(), "static_reuse") == 0 ? "" : "la condvar conservó el reloj del objeto anterior";
+}
+std::string t_condvar_many() {
+    const int T = kThreads, N = 80000 / T;
+    long r = (long)gcall(rt::thread_ctx(), "condvar_many", T, N), want = T / 2 * ((long)N * (N + 1) / 2);
+    return r == want ? "" : "suma " + std::to_string(r) + " (esperada " + std::to_string(want) + ")";
 }
 // __cxa_throw debe abortar con el backtrace del invitado: thrower <- throw_outer.
 std::string t_throw() {
@@ -187,7 +197,8 @@ int main(int argc, char** argv) {
         {"spin_wait", t_spin}, {"prod/cons", t_prodcons}, {"cont_llsc", [] { return t_counter("count_llsc"); }},
         {"cont_lse", [] { return t_counter("count_lse"); }}, {"msg_pass", t_mp}, {"pthreads", t_pthreads},
         {"qsort+once", t_qsort}, {"key_dtors", t_keys}, {"atexit", t_atexit}, {"condvar", t_condvar},
-        {"mutex_reuse", t_reuse}, {"mutex_recur", t_recursive}, {"trylock", t_trylock}, {"rwlock", t_rwlock}};
+        {"mutex_reuse", t_reuse}, {"mutex_recur", t_recursive}, {"trylock", t_trylock}, {"rwlock", t_rwlock},
+        {"static_reuse", t_static_reuse}, {"condvar_many", t_condvar_many}};
     int worst = 0;
     for (int r = 0; r < reps; r++)
         for (auto& t : tests) worst = std::max(worst, run_child(t.name, t.f, timeout));

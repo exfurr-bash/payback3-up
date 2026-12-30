@@ -116,7 +116,7 @@ set(GUEST_FLAGS -O2 -ffp-contract=off -mfma -fno-strict-aliasing -fwrapv -Wno-un
 set(ANDROID_SRCS runtime/android/jni.cpp runtime/android/looper.cpp runtime/android/android.cpp runtime/android/vulkan.cpp
     runtime/android/opensl.cpp runtime/android/driver.cpp)
 set(RT_SRCS runtime/loader.cpp runtime/shims.cpp runtime/threads.cpp runtime/format.cpp runtime/trace.cpp runtime/sync.cpp
-    runtime/libc_host.cpp ${ANDROID_SRCS})
+    runtime/libc_host.cpp runtime/guest_watch.cpp ${ANDROID_SRCS})
 if(WIN32)
   # Capa POSIX compartida por runtime y por las herramientas (bc7cache usa kill/fsync, etc.).
   add_library(wincompat STATIC runtime/win/win_posix.cpp)
@@ -134,6 +134,12 @@ if(WIN32)
 endif()
 target_link_libraries(rt PUBLIC Threads::Threads)
 target_compile_options(rt PRIVATE -ffp-contract=off)
+
+if(NOT WIN32)
+  add_executable(test_sync tests/test_sync.cpp)   # la rama de Windows de sync.cpp, en Linux
+  target_include_directories(test_sync PRIVATE ${RT_INC})
+  target_link_libraries(test_sync PRIVATE Threads::Threads)
+endif()
 
 # add_guest_set(NOMBRE [DIRECTORIO]): por defecto ${GEN_DIR}/NOMBRE.
 function(add_guest_set NAME)

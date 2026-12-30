@@ -69,8 +69,8 @@ Without game files, after `scripts/build.sh`:
 
 ```sh
 scripts/check-clean.sh --self-test && scripts/check-clean.sh
-ninja -C build-3.0.6 -j3 test_config test_cola test_bc7
-build-3.0.6/test_config && build-3.0.6/test_cola && build-3.0.6/test_bc7 "$(mktemp -d)"
+ninja -C build-3.0.6 -j3 test_config test_cola test_sync test_bc7
+build-3.0.6/test_config && build-3.0.6/test_cola && build-3.0.6/test_sync && build-3.0.6/test_bc7 "$(mktemp -d)"
 scripts/litmus.sh      # memory model: seven variants; plain_restrict is expected to fail
 ```
 

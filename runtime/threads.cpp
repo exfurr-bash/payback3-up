@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "guest_watch.hpp"
 #include "rt_host.hpp"
 #include "trace.hpp"
 
@@ -87,6 +88,7 @@ Ctx* make_ctx(void** stack_out, BionicTls** tls_out) {
 }
 
 ThreadState::~ThreadState() {
+    struct End { ~End() { watch_thread_end(); } } last;   // después de los destructores del juego, que también usan mutex
     if (!ctx) return;
     // Primero los destructores de thread_local (como __cxa_thread_finalize en bionic), al revés.
     while (!tl_dtors.empty()) {
@@ -137,6 +139,7 @@ void* thread_main(void* p) {
     delete static_cast<Start*>(p);
     Ctx* c = thread_ctx();
     trace_set_thread(s.name, c->stack_lo, c->stack_hi);
+    watch_thread_start(s.fn);
     uint64_t r = call(c, s.fn, s.arg);
     return reinterpret_cast<void*>(r);
 }

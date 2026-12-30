@@ -48,6 +48,7 @@ private:
 
     QString texto(const char *es, const char *en) const;
     QString textoActividad() const;
+    bool compilandoGpu() const;
     QString textoError() const;
     void cambiarIdioma(int opcion);
     void retraducir();
@@ -63,6 +64,7 @@ private:
     void cancelar();
     void abrirRegistro();
     void ofrecerAdb();
+    void ofrecerConversor(const QString &operacion);
 
     const ComandoMotor comando;
     Motor motor;

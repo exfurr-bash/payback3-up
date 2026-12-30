@@ -114,7 +114,7 @@ void f7_cancel_input() {
     else f7s.back.cancel();
 }
 bool f7_event(const Ev& e) {
-    std::lock_guard<std::recursive_mutex> lock(g_in_mu);
+    std::lock_guard lock(g_in_mu);
     auto& s = f7s.ui;
     if (f7_input_blocked()) {
         f7_cancel_input();
@@ -178,7 +178,7 @@ bool f7_event(const Ev& e) {
     return true;
 }
 void f7_draw(rt::Ctx* c) {
-    std::lock_guard<std::recursive_mutex> lock(g_in_mu);
+    std::lock_guard lock(g_in_mu);
     if (g_preview || no_control()) return;
     const auto& s = f7s.ui;
     const auto now = SDL_GetTicks();

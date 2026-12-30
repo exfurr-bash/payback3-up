@@ -113,7 +113,7 @@ git -C third_party/aosp/bionic sparse-checkout set --no-cone /libm/ /libc/async_
 
 - `runtime/sync.cpp`: rama `_WIN32` con tablas propias dirección → objeto del anfitrión
   (`GMutex` normal/recursivo/errorcheck, `GCond` con `seq` + reloj REALTIME/MONOTONIC,
-  `std::shared_mutex`, semáforo propio). Reconoce los inicializadores estáticos de bionic
+  `GRwlock`, `GSem`), con una marca en la memoria del invitado para notar que se reutilizó. Reconoce los inicializadores estáticos de bionic
   (`0`, `1<<14`, `2<<14`) y deja el `kind` en +16 como glibc. La rama Linux queda intacta.
 - `runtime/threads.cpp`: `win_aligned_alloc`/`win_free` para `Ctx`, `BionicTls` y la pila TLS;
   `sh_qsort` usa `std::qsort` con contexto `thread_local` (mingw no tiene `qsort_r`).
@@ -206,8 +206,10 @@ para presentar:
   `vkDeviceWaitIdle` + `oldSwapchain` para el siguiente frame).
 - Si la ventana está minimizada (`VkPlatform::window_minimized`, añadido en `android.hpp` e implementado
   con `SDL_WINDOW_MINIMIZED` en `tools/run/pb3_m4.cpp`) o la swapchain real no está disponible, el frame
-  se descarta consumiendo los semáforos del juego con un submit vacío y se duerme ~16 ms; al restaurar se
-  recrea la real y se reanuda.
+  se descarta consumiendo los semáforos del juego con un submit vacío y se descansa 16 ms; al restaurar se
+  recrea la real y se reanuda. El descanso va en el `vkAcquireNextImageKHR` siguiente, antes de tomar `g_sw_mu`.
+- Con `g_sw_mu` tomado, la imagen real y el fence de la copia se esperan 1 s como mucho. Si el plazo vence se
+  descarta el cuadro sin reiniciar el fence, que sigue en uso, y se vuelve a intentar en el siguiente.
 - El juego nunca recibe el handle real del driver: `sp_vkCreateSwapchainKHR` le da un handle
   sintético (`g_swap_fake`), y `g_swaps` se indexa por él. Al recrear con `oldSwapchain` (cambio de
   modo de ventana) se traduce al `sw.real` anterior; `swap_recreate()` sólo sustituye `sw.real`, sin

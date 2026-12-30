@@ -43,7 +43,8 @@ bool valido(const QJsonObject &datos)
         if (!datos.value("id").isString() || !datos.value("detalle").isString())
             return false;
         return tipo == "etapa" ||
-               (datos.value("hecho").toInteger(-1) >= 0 && datos.value("total").toInteger(-1) >= 0);
+               (datos.value("hecho").toInteger(-1) >= 0 &&
+                (datos.value("total").isNull() || datos.value("total").toInteger(-1) >= 0));
     }
     if (tipo == "plan") {
         for (const auto *campo : {"trabajos", "hilos", "automatico", "tareas_ram"}) {

@@ -30,4 +30,9 @@ private:
     std::string dir_;
 };
 
+// Un archivo suelto con las mismas garantías; la clave son bytes cualesquiera. Lo usa el VkPipelineCache del conversor de la GPU.
+// load_file devuelve nullptr si vale o por qué no.
+const char* load_file(const std::string& path, const std::string& key, std::vector<uint8_t>* data);
+bool store_file(const std::string& path, const std::string& key, const std::vector<uint8_t>& data);   // un solo proceso a la vez
+
 }  // namespace bc7

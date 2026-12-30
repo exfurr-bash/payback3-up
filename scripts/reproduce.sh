@@ -340,8 +340,9 @@ export PB3_EVID="$EVR/m5"
 G5="$PWD/scripts/guiones"
 
 step "23. (M5) pruebas sin ventana: port.toml y los FILE de funopen (radio y partidas)"
-ninja -C "$BUILD" -j3 pb3_m4 test_config test_cola test_init
+ninja -C "$BUILD" -j3 pb3_m4 test_config test_cola test_sync test_init
 "$BUILD/test_cola"
+"$BUILD/test_sync"
 { "$BUILD/test_config"; "$BUILD/test_init" "$GAME_SO" "$BUILD/tmp/m5_init.bin" | grep funopen; } | tee "$EV5/pruebas.txt"
 grep -q 'igual que glibc' "$EV5/pruebas.txt"
 

@@ -103,8 +103,13 @@ struct VkPlatform {
     // Lo mismo en compute, para los datos que escribe la GPU: SPIR-V (tamaño en bytes) y las tablas del decodificador.
     const uint32_t *tex_decode = nullptr, *tex_encode = nullptr, *tex_lut = nullptr;
     size_t tex_decode_bytes = 0, tex_encode_bytes = 0, tex_lut_bytes = 0;
+    // El VkPipelineCache de esos dos shaders, en disco. load: nullptr si vale para esa clave o por qué no.
+    const char* (*load_pipelines)(const std::string& key, std::vector<uint8_t>* data) = nullptr;
+    bool (*save_pipelines)(const std::string& key, const std::vector<uint8_t>& data) = nullptr;
 };
 void set_vk_platform(const VkPlatform* p);
+// Compila los shaders del conversor sin abrir el juego y guarda su VkPipelineCache, si el de disco no vale (vk_prepare.inc).
+int vk_prepare_converter();
 float vk_fixed_scene_scale();
 void vk_request_render(bool configured);
 bool vk_take_swap_extent(uint32_t& w, uint32_t& h);
@@ -115,6 +120,7 @@ void* vk_real_proc(uint64_t instance, const char* name);   // vkGetInstanceProcA
 uint64_t vk_dlsym(const std::string& name);                // dlsym(libvulkan, name) para el juego
 void vk_set_out(const std::string& dir);                   // OUT/vulkan.txt, capturas
 void vk_report();                   // OUT/frames.txt (tiempos, memoria, decisiones, llamadas)
+void vk_stall_closing();            // OUT/atasco.txt, si al cerrar el hilo del juego sigue ocupado
 size_t vk_frames();                 // frames presentados hasta ahora
 
 // ---------------------------------------------------------------- OpenSL (opensl.cpp)
@@ -146,6 +152,7 @@ uint64_t activity_native(const std::string& name);   // dirección del nativo re
 void set_save_pending(bool (*f)());   // ¿quedan partidas por escribir? El cierre espera a que no
 void set_host_pump(int (*pump)());   // devuelve un HostEvent (HOST_NONE si no hay más)
 double since_oncreate_ms();          // ms desde initializeNativeCode
+bool activity_paused();              // entre onPause y onResume
 
 // ---------------------------------------------------------------- utilidades para los shims
 inline uint64_t X(const Ctx* c, int i) { return c->x[i]; }

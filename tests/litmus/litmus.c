@@ -73,9 +73,9 @@ static void* worker(void* arg) {
     return (void*)(long)w->n;
 }
 long run_pthreads(long* counter, int nthreads, int n) {
-    pthread_t th[8];
+    pthread_t th[32];
     struct Work w = {counter, n};
-    if (nthreads > 8) nthreads = 8;
+    if (nthreads > 32) nthreads = 32;
     for (int i = 0; i < nthreads; i++)
         if (pthread_create(&th[i], 0, worker, &w)) return -1;
     long joined = 0;
@@ -127,8 +127,8 @@ static void* key_worker(void* arg) {
     return 0;
 }
 long key_dtors(int n) {   // destructores de pthread_key_create al terminar cada hilo
-    pthread_t th[8];
-    if (n > 8) n = 8;
+    pthread_t th[32];
+    if (n > 32) n = 32;
     pthread_key_create(&g_key, key_dtor);
     for (int i = 0; i < n; i++) pthread_create(&th[i], 0, key_worker, (void*)(long)(i + 1));
     for (int i = 0; i < n; i++) pthread_join(th[i], 0);
@@ -324,10 +324,63 @@ static void* rw_worker(void* arg) {
     return 0;
 }
 long rwlock_test(int nthreads, int n) {
-    pthread_t th[8];
-    if (nthreads > 8) nthreads = 8;
+    pthread_t th[32];
+    if (nthreads > 32) nthreads = 32;
     for (int i = 0; i < nthreads; i++) pthread_create(&th[i], 0, rw_worker, (void*)(long)n);
     for (int i = 0; i < nthreads; i++) pthread_join(th[i], 0);
     // contador exacto * 100 + máximo de lectores simultáneos (>= 2 esperado)
     return rw_counter * 100 + (rw_max_readers > 99 ? 99 : rw_max_readers);
+}
+
+// 7f. Como 7b, con un rwlock tomado para escribir y con una condvar de CLOCK_MONOTONIC. 0 o el número del fallo.
+typedef long pthread_condattr_t;
+struct timespec { long tv_sec, tv_nsec; };
+int pthread_cond_init(pthread_cond_t*, const pthread_condattr_t*);
+int pthread_cond_timedwait(pthread_cond_t*, pthread_mutex_t*, const struct timespec*);
+int pthread_condattr_init(pthread_condattr_t*);
+int pthread_condattr_setclock(pthread_condattr_t*, int);
+int clock_gettime(int, struct timespec*);
+#define ETIMEDOUT 110
+long static_reuse(void) {
+    static union { pthread_rwlock_t rw; pthread_cond_t cond; int zero[14]; } m;
+    pthread_rwlock_wrlock(&m.rw);
+    memset(&m, 0, sizeof m);
+    pthread_rwlock_rdlock(&m.rw);
+    pthread_rwlock_unlock(&m.rw);
+    memset(&m, 0, sizeof m);
+    pthread_condattr_t a;
+    pthread_condattr_init(&a);
+    pthread_condattr_setclock(&a, 1);   // CLOCK_MONOTONIC
+    pthread_cond_init(&m.cond, &a);
+    memset(&m, 0, sizeof m);            // PTHREAD_COND_INITIALIZER: CLOCK_REALTIME
+    static pthread_mutex_t mu = MUTEX_INIT;
+    struct timespec t;
+    clock_gettime(0, &t);
+    pthread_mutex_lock(&mu);
+    const int r = pthread_cond_timedwait(&m.cond, &mu, &t);   // ya vencido
+    pthread_mutex_unlock(&mu);
+    return r == ETIMEDOUT ? 0 : 1;
+}
+
+// 7g. Muchos productores y consumidores en la cola de 7a, con un pthread_cond_signal por elemento: un aviso perdido la cuelga.
+static long many_sum;
+static void* many_consumer(void* arg) {
+    long sum = 0;
+    for (int i = 0; i < (int)(long)arg; i++) {
+        pthread_mutex_lock(&q_mu);
+        while (q_count == 0) pthread_cond_wait(&q_not_empty, &q_mu);
+        sum += q_buf[q_head];
+        q_head = (q_head + 1) & 3, q_count--;
+        pthread_cond_signal(&q_not_full);
+        pthread_mutex_unlock(&q_mu);
+    }
+    __atomic_fetch_add(&many_sum, sum, __ATOMIC_RELAXED);
+    return 0;
+}
+long condvar_many(int nthreads, int n) {
+    pthread_t th[32];
+    if (nthreads > 32) nthreads = 32;
+    for (int i = 0; i < nthreads; i++) pthread_create(&th[i], 0, i & 1 ? many_consumer : cv_producer, (void*)(long)n);
+    for (int i = 0; i < nthreads; i++) pthread_join(th[i], 0);
+    return many_sum;   // nthreads/2 * n(n+1)/2
 }

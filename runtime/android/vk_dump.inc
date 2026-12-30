@@ -35,7 +35,7 @@ void tex_forget(VkImage i);   // vk_tex.inc
 uint64_t sp_vkDestroyImage(uint64_t* a, void* f) {
     tex_forget((VkImage)a[1]);
     if (may_scale_swapchain()) {
-        std::lock_guard<std::mutex> lock(g_mu);
+        std::lock_guard lock(g_mu);
         g_attachment_memory.erase((VkImage)a[1]);
     }
     if (dump_on()) { std::lock_guard<std::mutex> l(g_dmu); g_dimg.erase((VkImage)a[1]); }
@@ -56,7 +56,7 @@ uint64_t sp_vkCreateFramebuffer(uint64_t* a, void* f) {
     auto ci = *reinterpret_cast<const VkFramebufferCreateInfo*>(a[1]);
     VkRenderPass original = ci.renderPass;
     if (have_scaled_swaps()) {
-        std::lock_guard<std::mutex> lock(g_mu);
+        std::lock_guard lock(g_mu);
         if (const auto pass = g_scaled_passes.find(original); pass != g_scaled_passes.end()) {
             for (uint32_t i = 0; i < ci.attachmentCount; ++i) {
                 if (g_scaled_views.count(ci.pAttachments[i])) {
@@ -68,7 +68,7 @@ uint64_t sp_vkCreateFramebuffer(uint64_t* a, void* f) {
     }
     VkResult r = FWD(f, PFN_vkCreateFramebuffer)(reinterpret_cast<VkDevice>(a[0]), &ci, nullptr, reinterpret_cast<VkFramebuffer*>(a[3]));
     if (r == VK_SUCCESS && ci.renderPass != original) {
-        std::lock_guard<std::mutex> lock(g_mu);
+        std::lock_guard lock(g_mu);
         g_scaled_framebuffers.insert(*reinterpret_cast<VkFramebuffer*>(a[3]));
     }
     if (dump_on() && r == VK_SUCCESS) {
@@ -81,7 +81,7 @@ uint64_t sp_vkCreateFramebuffer(uint64_t* a, void* f) {
 }
 uint64_t sp_vkDestroyFramebuffer(uint64_t* a, void* f) {
     if (g_scale_present_fences) {
-        std::lock_guard<std::mutex> lock(g_mu);
+        std::lock_guard lock(g_mu);
         g_scaled_framebuffers.erase((VkFramebuffer)a[1]);
     }
     FWD(f, PFN_vkDestroyFramebuffer)(reinterpret_cast<VkDevice>(a[0]), (VkFramebuffer)a[1], nullptr);
@@ -108,7 +108,7 @@ uint64_t sp_vkCmdBeginRenderPass(uint64_t* a, void* f) {
     }
     VkRenderPassBeginInfo scaled;
     if (have_scaled_swaps()) {
-        std::lock_guard<std::mutex> lock(g_mu);
+        std::lock_guard lock(g_mu);
         if (g_scaled_framebuffers.count(bi->framebuffer)) {
             if (const auto variant = g_scaled_passes.find(bi->renderPass); variant != g_scaled_passes.end()) {
                 scaled = *bi;
@@ -224,7 +224,7 @@ uint64_t sp_vkCmdPipelineBarrier(uint64_t* a, void* f) {
     if (a[8] && have_scaled_swaps()) {
         for (uint32_t i = 0; i < static_cast<uint32_t>(a[8]); ++i) {
             if (im[i].oldLayout == VK_IMAGE_LAYOUT_PRESENT_SRC_KHR || im[i].newLayout == VK_IMAGE_LAYOUT_PRESENT_SRC_KHR) {
-                std::lock_guard<std::mutex> lock(g_mu);
+                std::lock_guard lock(g_mu);
                 if (!g_scaled_images.count(im[i].image)) continue;
                 if (scaled.empty()) scaled.assign(im, im + a[8]);
                 scaled[i].oldLayout = render_image_layout(im[i].oldLayout);

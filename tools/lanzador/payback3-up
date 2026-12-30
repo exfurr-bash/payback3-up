@@ -170,6 +170,10 @@ class Cancelado(Fallo):
     pass
 
 
+class FalloConversor(Fallo):
+    """El conversor no se pudo compilar, pero el juego puede abrirse."""
+
+
 class FalloJuego(Fallo):
     def __init__(self, mensaje, registro):
         super().__init__(mensaje)
@@ -248,6 +252,9 @@ class Control:
         return p.returncode, salida.decode(errors="replace")
 
 
+AVISO_CONVERSOR = "Si abres el juego así, puede haber texturas incompletas o una pausa larga al cargar."
+
+
 class Interfaz:
     def __init__(self):
         self.terminal = sys.stdin.isatty() and sys.stdout.isatty()
@@ -288,6 +295,18 @@ class Interfaz:
             return os.path.expanduser(r) if r else None
         raise Fallo(texto + " Ejecuta: payback3-up RUTA")
 
+    def reintentar_conversor(self, fallo):
+        """True: reintentar. False: abrir el juego sin el conversor compilado."""
+        self.error(f"{fallo}\n{AVISO_CONVERSOR}")
+        if not self.terminal or os.environ.get("PB3_SOLO_PREPARAR"):
+            return False   # sin nadie a quien preguntar no se bloquea el juego
+        while True:
+            r = self.leer_terminal("[r] Reintentar, [a] Abrir de todos modos, [s] Salir: ").strip().lower()
+            if r in ("r", "a"):
+                return r == "r"
+            if r == "s":
+                raise Cancelado("No se abrió el juego.")
+
     def etapa(self, nombre, titulo):
         self.control.comprobar()
         self.info(titulo)
@@ -301,7 +320,7 @@ class Interfaz:
 
 
 class Progreso:
-    """Barra con tiempo estimado en la terminal."""
+    """Barra con tiempo estimado en la terminal. total None: no se sabe cuánto falta."""
 
     def __init__(self, ui, titulo):
         self.ui, self.titulo, self.t0, self.decena = ui, titulo, time.monotonic(), -1
@@ -309,6 +328,10 @@ class Progreso:
 
     def __call__(self, hecho, total, detalle=""):
         self.ui.control.comprobar()
+        if total is None:
+            if self.ui.terminal:
+                print(f"\r  {detalle}\033[K", end="", flush=True)
+            return
         f = hecho / total if total else 1
         t = time.monotonic() - self.t0
         quedan = f"; quedan ~{minutos(t / f - t)}" if 0.02 < f < 1 else ""
@@ -946,6 +969,50 @@ def preparar_texturas(ui, juego, lib):
     pr.fin("texturas listas")
 
 
+def preparar_conversor(ui, lib):
+    while True:
+        try:
+            return compilar_conversor(ui, lib)
+        except FalloConversor as e:
+            if not ui.reintentar_conversor(e):
+                ui.registro("Se sigue sin el conversor de texturas compilado.")
+                return
+
+
+def compilar_conversor(ui, lib):
+    """pb3_m4 --conversor: compila para la GPU del juego los shaders que convierten texturas, si el caché de disco no vale ya.
+
+    Lo comprueba en cada arranque (0,1 s): el controlador puede cambiar sin que cambie nada del port."""
+    pr, error, clase = None, "", FalloConversor
+
+    def linea(l):
+        nonlocal pr, error, clase
+        l = l.strip()
+        if l.startswith("[conversor] compila: "):
+            ui.registro(l)
+            pr = ui.progreso("conversor", "Compilando el conversor de texturas para tu GPU. Puede tardar varios minutos.")
+        elif m := re.match(r"\[conversor\] shader (\d) de (\d), (\d+) s", l):
+            pr(0, None, f"Shader {m[1]} de {m[2]} · {minutos(m[3])}")
+        elif l.startswith("[conversor] error: "):
+            error = l.removeprefix("[conversor] error: ")
+        elif l.startswith("[conversor] bloquea: "):   # sin Vulkan o sin GPU compatible el juego tampoco abre
+            error, clase = l.removeprefix("[conversor] bloquea: "), Fallo
+
+    r, salida = ui.control.ejecutar([programa_juego(lib, "pb3_m4"), "--conversor"], env=entorno_juego(lib), linea=linea)
+    if r:
+        ui.registro(salida[-2000:])
+        raise clase(error or f"El conversor de texturas no se pudo compilar para tu GPU: su controlador falló ({r}). Actualízalo y vuelve a intentarlo.")
+    if pr:
+        pr.fin("conversor listo")
+
+
+def entorno_juego(lib):
+    env = dict(os.environ, LD_LIBRARY_PATH=os.path.dirname(lib))
+    env.setdefault("PB3_CONFIG", PORT_TOML)   # las del entorno mandan: así se prueba con guiones y otras carpetas
+    env.setdefault("PB3_CACHE", CACHE)
+    return env
+
+
 def programa_juego(lib, nombre):
     """En Linux los programas del paquete cargan libpb3.so. En Windows cada uno lleva el juego dentro y está en la caché."""
     return os.path.join(os.path.dirname(lib), nombre + ".exe") if ES_WINDOWS else programa(nombre)
@@ -1034,8 +1101,8 @@ def jugar(ui, version, juego, lib):
         shutil.rmtree(os.path.join(os.path.dirname(salida), v), ignore_errors=True)
     for d in ("data", "ext"):
         os.makedirs(os.path.join(PARTIDAS, d), exist_ok=True)
-    env = dict(os.environ, LD_LIBRARY_PATH=os.path.dirname(lib))
-    for k, v in (("PB3_CONFIG", PORT_TOML), ("PB3_CACHE", CACHE), ("PB3_DATA", os.path.join(PARTIDAS, "data")),
+    env = entorno_juego(lib)
+    for k, v in (("PB3_DATA", os.path.join(PARTIDAS, "data")),
                  ("PB3_EXT", os.path.join(PARTIDAS, "ext")), ("PB3_APK", os.path.join(juego, "base.apk")),
                  ("PB3_NOTRACE", "1"), ("PB3_SHOT_EVERY", "1000000000")):   # sin traza ni capturas
         env.setdefault(k, v)   # las del entorno mandan: así se prueba con guiones (PB3_INPUT_PLAY) y otras carpetas
@@ -1207,6 +1274,7 @@ def preparar(ui, ruta=None, *, reconstruir=False, persistir=False):
     preparar_texturas(ui, juego, lib)
     ui.control.comprobar()
     crear_port_toml(version)
+    preparar_conversor(ui, lib)
     return version, juego, lib
 
 

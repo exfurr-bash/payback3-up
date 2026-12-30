@@ -22,7 +22,7 @@ void sync_photo_mode() {
 }
 
 bool photo_touch_allowed(int down) {
-    std::lock_guard<std::recursive_mutex> l(g_in_mu);
+    std::lock_guard l(g_in_mu);
     sync_photo_mode();
     return down == 0 || (g_input_focused && !g_photo.hidden);
 }
@@ -63,7 +63,7 @@ void photo_adjust(int adjustment, int step) {
 
 bool photo_begin(rt::Ctx* c) {
     photo_complete(c);
-    std::unique_lock<std::recursive_mutex> l(g_in_mu);
+    std::unique_lock l(g_in_mu);
     sync_photo_mode();
     g_photo_camera = {};
     if (!g_photo.active || !g_input_focused) return false;
@@ -133,7 +133,7 @@ bool photo_height(rt::Ctx* c) {
 }
 
 bool photo_ui(rt::Ctx*) {
-    std::lock_guard<std::recursive_mutex> l(g_in_mu);
+    std::lock_guard l(g_in_mu);
     return g_photo.hidden;
 }
 
@@ -146,7 +146,7 @@ bool photo_help(rt::Ctx* c) {
     const Uint64 now = SDL_GetTicks();
     Uint64 until;
     {
-        std::lock_guard<std::recursive_mutex> l(g_in_mu);
+        std::lock_guard l(g_in_mu);
         until = g_photo.help_until;
         if (until > now) {
             lines.emplace_back(context_label(ControlContext::photo), "");

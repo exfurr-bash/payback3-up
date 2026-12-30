@@ -35,6 +35,7 @@
 
 #include "android/android.hpp"
 #include "guest_args.hpp"
+#include "guest_watch.hpp"
 #include "host.hpp"
 #include "radio/guest.hpp"
 #include "radio/player.hpp"
@@ -346,7 +347,7 @@ ControlContext game_context(Mode mode, uint64_t object) {
 }
 
 // Lo pulsado: lo escribe el hilo principal (SDL) y lo lee el del juego (los enganches).
-std::recursive_mutex g_in_mu;
+rt::WatchedMutex g_in_mu{"g_in_mu"};
 ControlContext g_context = ControlContext::foot;   // último contexto activo de partida
 std::map<std::string, float> g_src;        // "K:W" y "P:a" = 0/1; "leftx" = -1..1
 std::set<std::string> g_wait_release;      // entradas retenidas al cambiar de contexto
@@ -424,7 +425,7 @@ void cancel_release(bool down) {
     g_release.cancelled = true;
 }
 void cancel_foot_shot() {
-    std::lock_guard<std::recursive_mutex> l(g_in_mu);
+    std::lock_guard l(g_in_mu);
     if (g_release.object) cancel_release(foot_fire_down());
 }
 void input_source(const std::string& source, float v) {   // con g_in_mu
@@ -506,7 +507,7 @@ void map_event(const Ev& e, bool key) {   // con g_in_mu
     }
 }
 bool map_button(float x, float y) {   // clic en el botón "Mapa" de la pausa
-    std::lock_guard<std::recursive_mutex> l(g_in_mu);
+    std::lock_guard l(g_in_mu);
     const SDL_FRect& r = g_map_button;
     x *= (float)device().width, y *= (float)device().height;
     if (g_map || vk_frames() - g_map_button_frame > 2 || x < r.x || y < r.y || x > r.x + r.w || y > r.y + r.h) return false;
@@ -517,7 +518,7 @@ bool map_button(float x, float y) {   // clic en el botón "Mapa" de la pausa
 #include "photo_input.inc"
 
 void action_event(const Ev& e) {
-    std::unique_lock<std::recursive_mutex> l(g_in_mu);
+    std::unique_lock l(g_in_mu);
     sync_photo_mode();
     if (!g_photo.active && capture_event(e)) return;
     if (e.type != Ev::AXIS || std::fabs(e.x) > 0.5f) g_pad_last = e.type == Ev::PAD || e.type == Ev::AXIS;
@@ -567,7 +568,7 @@ void action_event(const Ev& e) {
 
 // Cada rama lee el mismo ajuste que muestra Opciones > Cámara.
 bool change_view(rt::Ctx* c, uint64_t setting) {
-    std::lock_guard<std::recursive_mutex> l(g_in_mu);
+    std::lock_guard l(g_in_mu);
     const unsigned steps = std::exchange(g_view_steps, 0);
     if (!steps || SDL_GetTicks() >= g_view_until || !can_request_view()) return false;
     const Mode mode = game_mode();
@@ -672,7 +673,7 @@ bool ctl_begin(rt::Ctx* c) {
     static Uint64 last = SDL_GetTicksNS();
     const float dt = std::min(0.05f, (float)(SDL_GetTicksNS() - last) / 1e9f);
     last = SDL_GetTicksNS();
-    std::lock_guard<std::recursive_mutex> l(g_in_mu);
+    std::lock_guard l(g_in_mu);
     sync_photo_mode();
     Controls n;
     g_mode = n.mode = game_mode();
@@ -748,7 +749,7 @@ bool ctl_look(rt::Ctx* c) {
     static Uint64 moved = 0;
     if (g_c.mode == NONE) return false;
     if (g_c.foot_release) {
-        std::lock_guard<std::recursive_mutex> l(g_in_mu);
+        std::lock_guard l(g_in_mu);
         const uint64_t o = player_object();
         const bool active = o && !no_control() && o == g_release.object
             && rt::ld<int32_t>(o + g::oWeapon) == g_release.weapon
@@ -772,7 +773,7 @@ bool ctl_look(rt::Ctx* c) {
         g_release.aim_ticks = shot_aim && !g_c.released ? std::min(aim_delay, g_release.aim_ticks + ticks) : 0;
     }
     if (g_c.mode == DRIVE) {
-        std::lock_guard<std::recursive_mutex> lock(g_in_mu);
+        std::lock_guard lock(g_in_mu);
         if (f7s.center && !g_c.aim) {
             f7s.center = false;
             f7s.center_until = SDL_GetTicks() + 1200;
@@ -884,7 +885,7 @@ bool menu_item(rt::Ctx* c) {
 // o A la eligen igual que un toque, y la rueda la arrastra (drag_tick).
 bool list_row(rt::Ctx* c, int i) {   // s10, s12, s11, s13: la fila i, ya dibujada
     const float x0 = rt::lane<float>(c->vr[10], 0), y0 = rt::lane<float>(c->vr[12], 0), x1 = rt::lane<float>(c->vr[11], 0), y1 = rt::lane<float>(c->vr[13], 0);
-    std::lock_guard<std::recursive_mutex> l(g_in_mu);
+    std::lock_guard l(g_in_mu);
     ListView& v = g_list.now;
     if (v.first < 0) v = {i, x0, y0, x1, y1};
     else if (i == v.first + 1) v.next = y0;
@@ -896,7 +897,7 @@ bool list_row_a(rt::Ctx* c) { return list_row(c, (int32_t)c->x[g::kListRegA]); }
 bool list_row_b(rt::Ctx* c) { return list_row(c, (int32_t)c->x[g::kListRegB]); }
 bool list_end(rt::Ctx* c) {   // kListRegPick: la fila que eligió un toque (-1 ninguna)
     const int n = (int32_t)c->x[g::kListRegCount];
-    std::lock_guard<std::recursive_mutex> l(g_in_mu);
+    std::lock_guard l(g_in_mu);
     if (vk_frames() - g_list.frame > 2) g_list.sel = -1;   // recién abierta
     g_list.frame = vk_frames();
     const ListView v = g_list.now;
@@ -962,7 +963,7 @@ bool ctl_end(rt::Ctx* c) {
     wr<int32_t>(g::kFireFinger, -1);
     if (g_c.released) wr<uint8_t>(g::kFiring, 0);
     if (tap_set) wr<int32_t>(g::kTapPending, 0), tap_set = false;
-    std::lock_guard<std::recursive_mutex> l(g_in_mu);
+    std::lock_guard l(g_in_mu);
     if ((int32_t)c->x[20] == -1) {   // lo pide un menú
         g_press.clear();
         uint32_t b = kb_visible() || g_capture.dev >= 0 || g_binding_prompt.active() || pause_panel() || g_map ? 0 : menu_buttons();
@@ -1008,7 +1009,7 @@ uint64_t caller(rt::Ctx* c) { return c->x[30] - rt::g_base; }
 struct KeyCap { float x, y; const char* action; const char* label = nullptr; };   // label: en vez de la tecla de action
 std::vector<KeyCap> g_caps;   // teclas de este frame, para pintarlas encima de los paneles
 void seen(rt::Ctx* c, const char* action) {
-    std::lock_guard<std::recursive_mutex> l(g_in_mu);
+    std::lock_guard l(g_in_mu);
     if (g_playing) g_seen[action] = {(float)(int32_t)c->x[0], (float)(int32_t)c->x[1], (float)(int32_t)c->x[2], (float)(int32_t)c->x[3]};
 }
 KeyCap cap_under(rt::Ctx* c, const char* action) {   // x0..x3: x, y, ancho y alto del icono; el área sobresale de él
@@ -1046,7 +1047,7 @@ bool ctl_tap(rt::Ctx* c) {
         const float x = (float)(int32_t)c->x[0], y = (float)(int32_t)c->x[1], h = (float)(int32_t)c->x[3];
         seen(c, a), g_caps.push_back({x, y + h / 2 - 8 * ui_scale(), a, g_pad_last ? (ok ? "A" : "B") : ok ? "E" : "Esc"});   // en su borde izquierdo: el texto va centrado
     } else if (a && !g_hidden_row) seen(c, a), key_under(c, a);
-    std::lock_guard<std::recursive_mutex> l(g_in_mu);
+    std::lock_guard l(g_in_mu);
     if (a && caller(c) == g::rRadio && g_cfg.radio.source != radio::Source::game) {
         c->x[0] = 0;
         return true;
@@ -1062,7 +1063,7 @@ bool ctl_hold(rt::Ctx* c) {
     const uint64_t from = caller(c);
     const bool active = (from == g::rSiren || from == g::rHorn) && game_mode() != NONE;
     if (active && !g_hidden_row) seen(c, "claxon"), key_under(c, "claxon");
-    std::lock_guard<std::recursive_mutex> l(g_in_mu);
+    std::lock_guard l(g_in_mu);
     const bool key = active && !g_preview && value("claxon") != 0;
     if (!key && !g_hidden_row && !g_preview) return false;
     c->x[0] = key ? kClaxonKey : 0;
@@ -1070,7 +1071,7 @@ bool ctl_hold(rt::Ctx* c) {
 }
 // El juego ya eligió conmutar. Sustituye el estado mantenido del PC por una pulsación y conserva los toques.
 bool ctl_siren(rt::Ctx* c) {
-    std::lock_guard<std::recursive_mutex> l(g_in_mu);
+    std::lock_guard l(g_in_mu);
     const bool key = !g_preview && g_claxon_vehicle && !no_control() && g_claxon_vehicle == player_object()
                   && rd<int32_t>(g::kTapPending) != 0 && pressed("claxon");
     if (key || c->x[0] == kClaxonKey) c->x[0] = key;
@@ -1080,7 +1081,7 @@ bool ctl_siren(rt::Ctx* c) {
 bool ctl_hud(rt::Ctx* c) {
     wr<float>(g::kTouchGlow, 0);
     {
-        std::lock_guard<std::recursive_mutex> lock(g_in_mu);
+        std::lock_guard lock(g_in_mu);
         if (f7s.ui.open || SDL_GetTicks() < f7s.notice_until) { f7_draw(c); return false; }
     }
     draw_help(c);
@@ -1110,7 +1111,7 @@ bool ad_countdown(rt::Ctx*) { return rd<int32_t>(g::kAdTimer) > 0; }
 bool popup_buttons(rt::Ctx* c) {
     static size_t last = 0;
     static bool second = false;   // el marcado
-    std::lock_guard<std::recursive_mutex> l(g_in_mu);
+    std::lock_guard l(g_in_mu);
     const bool opened = vk_frames() - last > 3;
     last = vk_frames();
     if (opened) second = g_popup_cancel = false;
@@ -1149,7 +1150,7 @@ bool ctl_hud_end(rt::Ctx* c) {
 bool ctl_trade(rt::Ctx* c) {
     const uint64_t y0 = c->x[19] + g::tradeY0, y1 = c->x[19] + g::tradeY1;
     const float row = 40 * ui_scale(), over = std::max(0.0f, rt::ld<float>(y1) + row / 4 - (float)device().height);
-    std::lock_guard<std::recursive_mutex> l(g_in_mu);
+    std::lock_guard l(g_in_mu);
     g_trade_scroll = std::clamp(g_trade_scroll, 0, (int)std::ceil(over / row));
     const float off = std::min(over, (float)g_trade_scroll * row);
     rt::st<float>(y0, rt::ld<float>(y0) - off), rt::st<float>(y1, rt::ld<float>(y1) - off);
@@ -1185,7 +1186,7 @@ bool ctl_seat(rt::Ctx* c) {
         seen(c, p.action), g_caps.push_back(cap_under(c, p.action));
         if (panel) g_caps.back().y += 10 * ui_scale();   // en un botón con texto, más abajo para no taparlo
     }
-    std::lock_guard<std::recursive_mutex> l(g_in_mu);
+    std::lock_guard l(g_in_mu);
     if (game_context(m, player_object()) != g_context) return false;
     if (pressed(p.action)) p.pressed_at = frame;   // la pulsación vale para todos los iconos de un mismo frame
     if (p.pressed_at != frame) return false;
@@ -1278,7 +1279,7 @@ int run_line(const std::string& line) {
         if (in.peek() == '@') {
             std::string button;
             in.get(), in >> button;
-            std::lock_guard<std::recursive_mutex> l(g_in_mu);
+            std::lock_guard l(g_in_mu);
             auto it = g_seen.find(button);
             if (it == g_seen.end()) throw std::runtime_error("ese botón no ha salido en pantalla");
             const SDL_FRect r = it->second;
@@ -1342,7 +1343,7 @@ int run_line(const std::string& line) {
         int v = 0;
         in >> s >> v;
         check();
-        std::lock_guard<std::recursive_mutex> l(g_in_mu);
+        std::lock_guard l(g_in_mu);
         if (s == "minimo") g_cfg.minimal_hud = g_minimal = v;
         else { const int i = s == "hud" ? 0 : s == "ayuda" ? 1 : 2; g_cfg.*kSizes[i] = g_sizes[i] = std::clamp(v, kMinScale, kMaxScale); }
     } else if (k == "render") {
@@ -1422,7 +1423,7 @@ void drag_tick() {
     const float w = (float)device().width, h = (float)device().height;
     if (!g_drag.step) {
         SDL_FRect a;
-        { std::lock_guard<std::recursive_mutex> l(g_in_mu); a = g_list.area; }
+        { std::lock_guard l(g_in_mu); a = g_list.area; }
         const int n = g_list_wheel.exchange(0);
         if (!list_open() || a.h <= 0) return;
         const float dy = std::clamp(-(float)n * (float)g_cfg.wheel_step * ui_scale(), -a.h * 0.8f, a.h * 0.8f);   // rueda abajo: el dedo sube
@@ -1471,7 +1472,7 @@ void pinch_tick() {
         float step;
         SDL_FPoint at;
         {
-            std::lock_guard<std::recursive_mutex> l(g_in_mu);
+            std::lock_guard l(g_in_mu);
             // En un límite (FUN_00315ae0: el de cerca depende también del terreno), el gesto anterior no ha cambiado nada: lo pedido
             // de más en ese sentido se tira, si no retrasaría el zoom en el otro
             const float z = rd<float>(g::kMapZoom), done = g_pinch.zoom > 0 && z > 0 ? std::log(z / g_pinch.zoom) : 1;
@@ -1512,7 +1513,7 @@ bool vehicle_radio_active() {
 }  // namespace radio
 
 void render_changed(bool configured, const char* reason) {
-    std::lock_guard<std::recursive_mutex> lock(g_in_mu);
+    std::lock_guard lock(g_in_mu);
     if (reason) {
         const std::string_view message = reason;
         g_render_memory_warning = message.starts_with("memoria insuficiente") || message == "VK_ERROR_OUT_OF_DEVICE_MEMORY" ||
@@ -1529,53 +1530,69 @@ void render_changed(bool configured, const char* reason) {
     log(configured ? "cambio de render: configurada" : "cambio de render: normal");
 }
 
+static void note_pads() {   // para los registros
+    int n = 0;
+    std::string names;
+    if (SDL_JoystickID* ids = SDL_GetGamepads(&n)) {
+        for (int i = 0; i < n; i++)
+            if (const char* name = SDL_GetGamepadNameForID(ids[i])) names += (names.empty() ? " (" : ", ") + std::string(name);
+        SDL_free(ids);
+    }
+    rt::host_note("mandos", std::to_string(n) + names + (names.empty() ? "" : ")"));
+}
 void input_init(const Config& cfg, SDL_Window* win, const std::string& out) {
     set_save_pending([] { return rd<int32_t>(g::kSaving) > 0; });
     g_cfg = cfg;
     f7_init();
     g_win = win;
     g_out = out;
+    note_pads();
     motion_methods();
     keyboard_methods();
-#define F7_HOOK(name, ...) hook_##name = __VA_ARGS__;
+// El enganche en curso sale en atasco.txt.
+#define HOOK(name, f) hook_##name = [](rt::Ctx* c) -> bool { rt::WatchHost watch("enganche " #name); return (f)(c); }
+#define F7_HOOK(name, ...) HOOK(name, (__VA_ARGS__));
 #include "f7_bindings.inc"
 #undef F7_HOOK
-    hook_ctl_begin = ctl_begin, hook_ctl_look = ctl_look, hook_ctl_camera = ctl_camera, hook_ctl_walk = ctl_walk;
-    hook_view_foot = [](rt::Ctx* c) { return change_view(c, g::kViewFoot); };
-    hook_view_seat = [](rt::Ctx* c) { return change_view(c, c->x[8] == rt::g_base + g::kViewVehicle ? g::kViewVehicle : g::kViewFoot); };
-    hook_view_vehicle = [](rt::Ctx* c) { return change_view(c, g::kViewVehicle); };
-    hook_photo_begin = photo_begin, hook_photo_look = photo_look, hook_photo_move = photo_move;
-    hook_photo_height = photo_height, hook_photo_ui = photo_ui, hook_photo_help = photo_help;
-    hook_photo_capture_tap = photo_capture_tap;
-    hook_photo_share_wait = [](rt::Ctx*) { return photo_writing_share(); };
-    hook_ctl_end = ctl_end, hook_ctl_tap = ctl_tap, hook_ctl_hold = ctl_hold, hook_ctl_seat = ctl_seat, hook_ctl_hud = ctl_hud;
-    hook_ctl_siren_a = hook_ctl_siren_b = ctl_siren;
-    hook_radio_mode = radio_mode;
-    hook_radio_select = radio_select;
-    hook_radio_pcm = radio_pcm;
-    hook_weapon_next = weapon_next, hook_weapon_prev = weapon_prev, hook_ctl_hud_end = ctl_hud_end, hook_ctl_trade = ctl_trade;
-    hook_menu_item = menu_item, hook_phrase = phrase, hook_ctl_popup = ctl_popup, hook_load = load, hook_menu_graphics = menu_graphics;
-    hook_shop_popup = shop_popup, hook_ad_break = ad_break, hook_ad_countdown = ad_countdown, hook_popup_buttons = popup_buttons;
-    hook_terrain_updated = terrain_updated;
-    hook_hud_a = hud_a, hook_hud_b = hud_b, hook_minimap = minimap, hook_minimap_hit = minimap_hit, hook_vehicle = vehicle;
+    HOOK(ctl_begin, ctl_begin), HOOK(ctl_look, ctl_look), HOOK(ctl_camera, ctl_camera), HOOK(ctl_walk, ctl_walk);
+    HOOK(view_foot, [](rt::Ctx* c) { return change_view(c, g::kViewFoot); });
+    HOOK(view_seat, [](rt::Ctx* c) { return change_view(c, c->x[8] == rt::g_base + g::kViewVehicle ? g::kViewVehicle : g::kViewFoot); });
+    HOOK(view_vehicle, [](rt::Ctx* c) { return change_view(c, g::kViewVehicle); });
+    HOOK(photo_begin, photo_begin), HOOK(photo_look, photo_look), HOOK(photo_move, photo_move);
+    HOOK(photo_height, photo_height), HOOK(photo_ui, photo_ui), HOOK(photo_help, photo_help);
+    HOOK(photo_capture_tap, photo_capture_tap);
+    HOOK(photo_share_wait, [](rt::Ctx*) { return photo_writing_share(); });
+    HOOK(ctl_end, ctl_end), HOOK(ctl_tap, ctl_tap), HOOK(ctl_hold, ctl_hold), HOOK(ctl_seat, ctl_seat), HOOK(ctl_hud, ctl_hud);
+    HOOK(ctl_siren_a, ctl_siren), HOOK(ctl_siren_b, ctl_siren);
+    HOOK(radio_mode, radio_mode);
+    HOOK(radio_select, radio_select);
+    HOOK(radio_pcm, radio_pcm);
+    HOOK(weapon_next, weapon_next), HOOK(weapon_prev, weapon_prev), HOOK(ctl_hud_end, ctl_hud_end), HOOK(ctl_trade, ctl_trade);
+    HOOK(menu_item, menu_item), HOOK(phrase, phrase), HOOK(ctl_popup, ctl_popup), HOOK(load, load), HOOK(menu_graphics, menu_graphics);
+    HOOK(shop_popup, shop_popup), HOOK(ad_break, ad_break), HOOK(ad_countdown, ad_countdown), HOOK(popup_buttons, popup_buttons);
+    HOOK(terrain_updated, terrain_updated);
+    HOOK(hud_a, hud_a), HOOK(hud_b, hud_b), HOOK(minimap, minimap), HOOK(minimap_hit, minimap_hit), HOOK(vehicle, vehicle);
     hook_menu_draw = [](rt::Ctx* c) {
+        rt::WatchHost watch("enganche menu_draw");
         // Al cargar una partida se abre la pausa, donde se deja de actualizar el terreno.
         if (rd<uint8_t>(g::kMenu)) pause_terrain_recovery();
         return menu_draw(c);
     };
-    hook_row_width = row_width, hook_row_begin = row_begin, hook_touch_limit = touch_limit, hook_pause_flat = hook_pause_tilted = pause_button;
-    hook_list_row_a = list_row_a, hook_list_row_b = list_row_b, hook_list_end = list_end;
-    hook_map_icons = map_icons, hook_map_icon_tap = map_icon_tap;
+    HOOK(row_width, row_width), HOOK(row_begin, row_begin), HOOK(touch_limit, touch_limit), HOOK(pause_flat, pause_button), HOOK(pause_tilted, pause_button);
+    HOOK(list_row_a, list_row_a), HOOK(list_row_b, list_row_b), HOOK(list_end, list_end);
+    HOOK(map_icons, map_icons), HOOK(map_icon_tap, map_icon_tap);
     if (cfg.fixed_render()) {
         hook_scene_scale = [](rt::Ctx* c) {
+        rt::WatchHost watch("enganche scene_scale");
             if (const float scale = vk_fixed_scene_scale(); scale > 0) rt::set_scalar<float>(c->vr[0], scale);
             return false;
         };
     }
     // El límite por densidad pide una swapchain menor que la ventana. Android la estira; aquí mide siempre lo que la ventana
     // y la imagen quedaba en una esquina. La resolución dinámica sigue activa.
-    hook_scene_base = [](rt::Ctx* c) { c->x[0] = 0; return false; };
+    HOOK(scene_base, [](rt::Ctx* c) { c->x[0] = 0; return false; });
     if (cfg.fixed_render()) hook_swap_extent = [](rt::Ctx*) {
+        rt::WatchHost watch("enganche swap_extent");
         uint32_t w, h;
         if (vk_take_swap_extent(w, h)) {
             wr<uint32_t>(g::kSwapchainExtent, w);
@@ -1609,7 +1626,7 @@ bool input_event(const SDL_Event& e) {
         return true;
     };
     auto capture_mouse = [] {
-        std::lock_guard<std::recursive_mutex> l(g_in_mu);
+        std::lock_guard l(g_in_mu);
         return g_capture.dev == 0;
     };
     switch (e.type) {
@@ -1649,7 +1666,8 @@ bool input_event(const SDL_Event& e) {
             v.type = Ev::TEXT;
             v.name = e.text.text;
             break;
-        case SDL_EVENT_GAMEPAD_ADDED: SDL_OpenGamepad(e.gdevice.which); return true;
+        case SDL_EVENT_GAMEPAD_ADDED: SDL_OpenGamepad(e.gdevice.which); note_pads(); return true;
+        case SDL_EVENT_GAMEPAD_REMOVED: note_pads(); return false;
         case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
         case SDL_EVENT_GAMEPAD_BUTTON_UP:
             v.type = Ev::PAD;
@@ -1673,7 +1691,7 @@ bool input_event(const SDL_Event& e) {
 void input_focus(bool on, bool scripted) {
     if (g_playing && !scripted) return;
     g_radio_focused = on;
-    std::lock_guard<std::recursive_mutex> l(g_in_mu);
+    std::lock_guard l(g_in_mu);
     g_input_focused = on;
     if (on) return;
     f7_cancel_input();
@@ -1700,7 +1718,7 @@ void input_focus(bool on, bool scripted) {
 static void update_capture() {
     bool want = false;
     {
-        std::lock_guard<std::recursive_mutex> l(g_in_mu);
+        std::lock_guard l(g_in_mu);
         sync_photo_mode();
         if (!g_playing && g_input_focused && (SDL_GetWindowFlags(g_win) & SDL_WINDOW_INPUT_FOCUS) && activity().handle)
             want = g_photo.active ? photo_value("foto_cursor") == 0 : last_mode() != NONE && value("cursor") == 0 && !g_trade;
@@ -1709,7 +1727,7 @@ static void update_capture() {
     if (!SDL_SetWindowRelativeMouseMode(g_win, want)) { log(std::string("ratón capturado: ") + SDL_GetError()); return; }
     g_captured = want;
     touch(0, 0, 0.5f, 0.5f);   // un botón pulsado al cambiar se queda sin su KEY_UP
-    std::lock_guard<std::recursive_mutex> l(g_in_mu);
+    std::lock_guard l(g_in_mu);
     for (auto& [k, v] : g_src) if (k.rfind("K:Mouse", 0) == 0) v = 0;
     if (g_release.object) cancel_release(foot_fire_down());
 }
@@ -1732,7 +1750,7 @@ int input_tick() {
     save_options_menu();
     if (g_screen_dirty.exchange(false)) {
         Config c;
-        { std::lock_guard<std::recursive_mutex> l(g_in_mu); c = g_cfg; }
+        { std::lock_guard l(g_in_mu); c = g_cfg; }
         set_screen(g_win, c);
     }
     if (bool v = kb_visible(); v != SDL_TextInputActive(g_win)) v ? SDL_StartTextInput(g_win) : SDL_StopTextInput(g_win);

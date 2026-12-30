@@ -12,6 +12,7 @@
 
 #include "rt_count.hpp"
 #include "elf_image.hpp"
+#include "guest_watch.hpp"
 #include "rt_host.hpp"
 #include "target.hpp"
 #include "trace.hpp"
@@ -49,6 +50,7 @@ std::vector<Shim> g_handle_shims;
 std::map<std::string, uint64_t> g_handle_by_name;
 
 std::vector<Shim> g_import_shims;           // por índice de g_import_names (orden de .rela.plt)
+std::vector<Watch> g_import_watch, g_handle_watch;
 std::vector<uint64_t> g_import_target;      // != 0: ese import es una función recompilada de libbionic
 std::unordered_map<uint64_t, GuestFn> g_fn_by_addr;   // funciones de TODAS las imágenes (dirección absoluta)
 
@@ -83,6 +85,7 @@ uint64_t handle_for(const std::string& name) {
     uint64_t h = g_handles + kHandleStride * g_handle_names.size();
     if (h >= g_handles_end) { std::fprintf(stderr, "rt: demasiados imports\n"); std::abort(); }
     g_handle_names.push_back(name);
+    g_handle_watch.push_back(watch_kind(name));
     g_handle_shims.push_back(bionic_target(name) ? fwd_bionic : find_shim(name));
     g_handle_by_name[name] = h;
     return h;
@@ -101,6 +104,7 @@ void map_handles() {
     size_t cap = (g_handles_end - g_handles) / kHandleStride + 1;
     g_handle_names.reserve(cap);
     g_handle_shims.reserve(cap);
+    g_handle_watch.reserve(cap);
 }
 
 [[noreturn]] void missing_import(const std::string& name, const Ctx* c = nullptr) {
@@ -201,6 +205,7 @@ void load_image(const std::string& so_path, uint64_t fixed_base) {
     for (size_t i = 0; i < g_import_count; i++) {
         g_import_target[i] = bionic_target(g_import_names[i]);
         g_import_shims[i] = find_shim(g_import_names[i]);
+        g_import_watch.push_back(watch_kind(g_import_names[i]));
     }
     for (size_t i = 0; i < g_fn_count; i++) g_fn_by_addr[g_base + g_fn_table[i].off] = g_fn_table[i].fn;
 
@@ -283,6 +288,7 @@ uint64_t image_span() { return g_img ? g_img->memory_span() : 0; }
 void call_import(Ctx* c, uint32_t idx) {
     const char* name = idx < g_import_count ? g_import_names[idx] : "?";
     TraceScope ts(c, name);
+    WatchScope ws(c, name, idx < g_import_watch.size() ? g_import_watch[idx] : Watch::NO);
     if (idx < g_import_target.size() && g_import_target[idx]) {   // función recompilada de libbionic
         c->pc = g_import_target[idx];
         dispatch(c);
@@ -299,6 +305,7 @@ void dispatch(Ctx* c) {
         size_t k = (pc - g_handles) / kHandleStride;
         if (!g_handle_shims[k]) missing_import(g_handle_names[k], c);
         TraceScope ts(c, g_handle_names[k].c_str());
+        WatchScope ws(c, g_handle_names[k].c_str(), g_handle_watch[k]);
         return g_handle_shims[k](c);
     }
     auto it = g_fn_by_addr.find(pc);

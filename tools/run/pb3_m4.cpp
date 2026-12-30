@@ -2,6 +2,8 @@
 // configuración (M5: audio.cpp, input.cpp, config.cpp), en el PC.
 //
 //   pb3_m4 libpayback3.so libbionic.so ASSETS OUT [segundos=60]
+//   pb3_m4 --conversor     sin abrir el juego: compila el conversor de texturas para la GPU que se usará y lo guarda en
+//                          PB3_CACHE/bc7/conversor.bin, si no está ya (runtime/android/vk_prepare.inc)
 //
 // Hilos, como en Android:
 //   * T0, el hilo principal del anfitrión = el "hilo UI" de Android: crea la SDL_Window de
@@ -33,6 +35,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <deque>
 #include <filesystem>
 #include <fstream>
@@ -246,19 +249,73 @@ bool convert_texture(int bw, int bh, int w, int h, const uint8_t* astc, rt::andr
     return true;
 }
 
+std::string home_dir() {
+#ifdef _WIN32
+    return pb3_home_env();
+#else
+    return std::getenv("HOME") ? std::getenv("HOME") : ".";
+#endif
+}
+std::string env(const char* k, const std::string& d) { const char* v = std::getenv(k); return v ? v : d; }
+std::string cache_dir() { return env("PB3_CACHE", home_dir() + "/.cache/payback3"); }
+// Both --conversor and the game must use the same portable profile.
+std::string config_path() {
+    if (const char* path = std::getenv("PB3_CONFIG")) return path;
+    const char* base = SDL_GetBasePath();
+    return std::string(base ? base : "./") + "F7/port.toml";
+}
+
+// Lo que comparten el juego y --conversor: la GPU elegida y su conversor de texturas.
+void gpu_platform(rt::android::VkPlatform& plat, const host::Config& cfg) {
+    Uint32 n = 0;
+    const char* const* ex = SDL_Vulkan_GetInstanceExtensions(&n);
+    for (Uint32 i = 0; i < n; i++) plat.instance_extensions.push_back(ex[i]);
+    plat.create_surface = create_surface;
+#if defined(__linux__) && !defined(__ANDROID__)
+    plat.device_selector = cfg.gpu_device;
+#endif
+    const bc7::Gpu& tg = bc7::gpu();
+    plat.tex_decode = tg.decode, plat.tex_decode_bytes = tg.decode_bytes;
+    plat.tex_encode = tg.encode, plat.tex_encode_bytes = tg.encode_bytes;
+    plat.tex_lut = tg.lut.data(), plat.tex_lut_bytes = tg.lut.size() * 4;
+    static const std::string pipelines = cache_dir() + "/bc7/conversor.bin";
+    plat.load_pipelines = [](const std::string& key, std::vector<uint8_t>* data) { return bc7::load_file(pipelines, key, data); };
+    plat.save_pipelines = [](const std::string& key, const std::vector<uint8_t>& data) { return bc7::store_file(pipelines, key, data); };
+}
+
+int prepare_converter() {
+    auto fail = [](const std::string& s) { std::printf("[conversor] error: %s\n", s.c_str()); return 1; };
+    setenv("PB3_STOP", "-", 0);
+    host::Config cfg;
+    try {
+        const host::ConfigLock lock(config_path());
+        cfg = host::load_config(config_path());
+    } catch (const std::exception& e) { return fail(std::string("port.toml: ") + e.what()); }
+    rt::android::vk_load();
+    SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "windows,wayland,x11,offscreen");   // sin escritorio (preparar por SSH) también vale
+    if (!SDL_Init(SDL_INIT_VIDEO)) return fail(std::string("No se pudo iniciar el vídeo. ") + SDL_GetError());
+    if (!SDL_Vulkan_LoadLibrary(nullptr)) {
+        std::fprintf(stderr, "[sdl] SDL_Vulkan_LoadLibrary: %s\n", SDL_GetError());
+        std::puts("[conversor] bloquea: Vulkan no funciona en este equipo. Instala o actualiza el controlador de tu GPU.");
+        return 1;
+    }
+    g_win = SDL_CreateWindow("Payback 3 UP", 64, 64, SDL_WINDOW_VULKAN | SDL_WINDOW_HIDDEN);
+    if (!g_win) return fail(std::string("No se pudo crear la ventana de Vulkan. ") + SDL_GetError());
+    static rt::android::VkPlatform plat;
+    gpu_platform(plat, cfg);
+    rt::android::set_vk_platform(&plat);
+    return rt::android::vk_prepare_converter();
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && !std::strcmp(argv[1], "--conversor")) return prepare_converter();
     if (argc < 5) {
         std::fprintf(stderr, "uso: %s libpayback3.so libbionic.so ASSETS OUT [segundos=60]\n", argv[0]);
         return 1;
     }
-#ifdef _WIN32
-    std::string home = pb3_home_env();
-#else
-    std::string home = std::getenv("HOME") ? std::getenv("HOME") : ".";
-#endif
-    auto env = [&](const char* k, const std::string& d) { const char* v = std::getenv(k); return std::string(v ? v : d.c_str()); };
+    const std::string home = home_dir();
     rt::android::Paths p;
     p.internal_data = env("PB3_DATA", home + "/.local/share/payback3");
     p.external_data = env("PB3_EXT", home + "/.local/share/payback3-ext");
@@ -275,8 +332,7 @@ int main(int argc, char** argv) {
     host::Config cfg;
     std::optional<host::ConfigLock> config_lock;
     try {
-        const char* base = SDL_GetBasePath();
-        const auto path = env("PB3_CONFIG", std::string(base ? base : "./") + "F7/port.toml");
+        const auto path = config_path();
         config_lock.emplace(path);
         cfg = host::load_config(path);
     } catch (const std::exception& e) {
@@ -306,11 +362,8 @@ int main(int argc, char** argv) {
     if (cfg.screen != host::WINDOWED) host::set_screen(g_win, cfg), SDL_SyncWindow(g_win);
     update_size(cfg.render_configured);
     update_monitor();
-    Uint32 n = 0;
-    const char* const* ex = SDL_Vulkan_GetInstanceExtensions(&n);
     static rt::android::VkPlatform plat;
-    for (Uint32 i = 0; i < n; i++) plat.instance_extensions.push_back(ex[i]);
-    plat.create_surface = create_surface;
+    gpu_platform(plat, cfg);
     plat.window_size = window_size;
     plat.render_size = render_size;
     plat.render_target = render_target;
@@ -318,19 +371,12 @@ int main(int argc, char** argv) {
     plat.request_surface_resize = [] { g_surface_resize = true; };
     plat.render_configured = cfg.render_configured;
     plat.may_scale_swapchain = cfg.fixed_render();
-#if defined(__linux__) && !defined(__ANDROID__)
-    plat.device_selector = cfg.gpu_device;
-#endif
     plat.ram_mb = SDL_GetSystemRAM();
     plat.window_minimized = window_minimized;
     plat.monitor_hz = monitor_hz;
     plat.save_png = save_png;
     plat.rewrite_surface = true;
     plat.convert_texture = convert_texture;
-    const bc7::Gpu& tg = bc7::gpu();
-    plat.tex_decode = tg.decode, plat.tex_decode_bytes = tg.decode_bytes;
-    plat.tex_encode = tg.encode, plat.tex_encode_bytes = tg.encode_bytes;
-    plat.tex_lut = tg.lut.data(), plat.tex_lut_bytes = tg.lut.size() * 4;
     rt::android::set_vk_platform(&plat);
     rt::android::set_host_pump(pump);
     host::input_init(cfg, g_win, out);
@@ -343,7 +389,7 @@ int main(int argc, char** argv) {
     rt::android::set_java_method("ANDROID_getScreenPPI ()F", [](auto&) { return rt::android::JavaResult{(double)rt::android::device().dpi, ""}; });
     // Con carpeta de caché el juego guarda los mips que genera (MipGen_<textura>.bin) y no los rehace en cada arranque.
     // java.io.File es aquí su propia ruta: lo único que el juego hace con él es getAbsolutePath.
-    std::string cache = env("PB3_CACHE", home + "/.cache/payback3"), game_cache = cache + "/juego";
+    std::string cache = cache_dir(), game_cache = cache + "/juego";
     std::filesystem::create_directories(game_cache);
     static bc7::Cache tex_cache(cache + "/bc7");
     g_tex_cache = &tex_cache;

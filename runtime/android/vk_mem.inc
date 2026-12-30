@@ -30,13 +30,13 @@ uint64_t sp_vkCreateBuffer(uint64_t* a, void* f) {
     auto* ci = reinterpret_cast<const VkBufferCreateInfo*>(a[1]);
     VkResult r = FWD(f, PFN_vkCreateBuffer)(reinterpret_cast<VkDevice>(a[0]), ci, nullptr, reinterpret_cast<VkBuffer*>(a[3]));
     if (r == VK_SUCCESS) {
-        std::lock_guard<std::mutex> l(g_mu);
+        std::lock_guard l(g_mu);
         g_bufs[(VkBuffer)ld<uint64_t>(a[3])] = {ci->size, ci->usage, VK_NULL_HANDLE, 0};
     }
     return RES(r);
 }
 uint64_t sp_vkDestroyBuffer(uint64_t* a, void* f) {
-    { std::lock_guard<std::mutex> l(g_mu); g_bufs.erase((VkBuffer)a[1]); }
+    { std::lock_guard l(g_mu); g_bufs.erase((VkBuffer)a[1]); }
     FWD(f, PFN_vkDestroyBuffer)(reinterpret_cast<VkDevice>(a[0]), (VkBuffer)a[1], nullptr);
     return 0;
 }
@@ -56,7 +56,7 @@ thread_local VkBufferUsageFlags t_req_usage = 0;
 uint64_t sp_vkGetBufferMemoryRequirements(uint64_t* a, void* f) {
     auto* mr = reinterpret_cast<VkMemoryRequirements*>(a[2]);
     FWD(f, PFN_vkGetBufferMemoryRequirements)(reinterpret_cast<VkDevice>(a[0]), (VkBuffer)a[1], mr);
-    std::lock_guard<std::mutex> l(g_mu);
+    std::lock_guard l(g_mu);
     t_req_bits = mr->memoryTypeBits;
     t_req_usage = g_bufs[(VkBuffer)a[1]].usage;
     return 0;
@@ -75,7 +75,7 @@ uint32_t remap_type(uint32_t type, uint64_t size) {
 }
 uint64_t sp_vkBindBufferMemory(uint64_t* a, void* f) {   // (device, buffer, memory, offset)
     {
-        std::lock_guard<std::mutex> l(g_mu);
+        std::lock_guard l(g_mu);
         auto& b = g_bufs[(VkBuffer)a[1]];
         b.mem = (VkDeviceMemory)a[2], b.off = a[3];
         if (auto it = g_mem_log.find(b.mem); it != g_mem_log.end()) g_mem_rows[it->second].usages.insert(b.usage);
@@ -85,7 +85,7 @@ uint64_t sp_vkBindBufferMemory(uint64_t* a, void* f) {   // (device, buffer, mem
 // La capa lee el staging del juego después de que este lo desmapee (texturas ASTC, vk_tex.inc): cada asignación se
 // mapea entera la primera vez y así se queda hasta vkFreeMemory. vkUnmapMemory del juego no hace nada.
 uint64_t sp_vkMapMemory(uint64_t* a, void* f) {   // (device, memory, offset, size, flags, void** pp)
-    std::lock_guard<std::mutex> l(g_mu);
+    std::lock_guard l(g_mu);
     auto it = g_mem_log.find((VkDeviceMemory)a[1]);
     if (it == g_mem_log.end()) return RES(VK_ERROR_MEMORY_MAP_FAILED);
     uint8_t*& map = g_mem_rows[it->second].map;
@@ -140,7 +140,7 @@ void mem_watch_present(double t) {
     static double dur = e && std::strchr(e, ',') ? std::atof(std::strchr(e, ',') + 1) * 1000 : 5000;
     static bool armed = false, done = false;
     if (!e || done || t < from) return;
-    std::lock_guard<std::mutex> l(g_mu);
+    std::lock_guard l(g_mu);
     if (t > from + dur) {
         for (int i = 0; i < g_watch_n; i++) mprotect(reinterpret_cast<void*>(g_watch[i].lo), g_watch[i].hi - g_watch[i].lo, PROT_READ | PROT_WRITE);
         done = true;

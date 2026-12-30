@@ -110,7 +110,7 @@ std::string latin1(const std::string& u) {
 }
 const char* port_phrase(uint32_t id) {
     static std::map<uint32_t, std::string> text;   // el juego se queda con el puntero durante el frame
-    std::lock_guard<std::recursive_mutex> l(g_in_mu);
+    std::lock_guard l(g_in_mu);
     std::string s;
     if (id == g::txDriveB || id == g::txDriveC) id = g::txDrive;    // variantes por esquema táctil
     if (id >= kLabel && id < kKeyText) {
@@ -214,8 +214,8 @@ struct Scaled {
     Scaled(rt::Ctx* x, float f) : c(x) { set_factor(c, f); }
     ~Scaled() { set_factor(c, before); }
 };
-float factor(int Config::* pct) { std::lock_guard<std::recursive_mutex> l(g_in_mu); return (float)(g_cfg.*pct) / 100; }
-bool minimal_hud() { std::lock_guard<std::recursive_mutex> l(g_in_mu); return g_cfg.minimal_hud; }
+float factor(int Config::* pct) { std::lock_guard l(g_in_mu); return (float)(g_cfg.*pct) / 100; }
+bool minimal_hud() { std::lock_guard l(g_in_mu); return g_cfg.minimal_hud; }
 // Enganche en la entrada de una función del juego: la llama entera con otro tamaño. La segunda vez que pasa por aquí es esa llamada.
 bool scaled_call(rt::Ctx* c, uint64_t fn, float f) {
     static std::set<uint64_t> inside;
@@ -255,7 +255,7 @@ bool minimap(rt::Ctx* c) {
     // Antes de mirar el círculo, el juego exige que el toque caiga en un rectángulo que solo calcula al arrancar.
     const float reach = rd<float>(g::kMapRadius) + 6 * ui_scale() * g_now.map / g_factor;
     for (uint64_t i = 0; i < 2; i++) wr<int32_t>(g::kMapZone + 4 * i, (int32_t)(rd<float>(g::kMapCenter + 4 * i) + reach));
-    std::lock_guard<std::recursive_mutex> l(g_in_mu);
+    std::lock_guard l(g_in_mu);
     if (g_playing) g_seen["minimapa"] = {rd<float>(g::kMapCenter) - reach, rd<float>(g::kMapCenter + 4) - reach, 2 * reach, 2 * reach};
     return true;
 }
@@ -307,7 +307,7 @@ void draw_text(rt::Ctx* c, float x, float y, const char* s, uint32_t color, int 
 // La tecla de una acción (o label), centrada en cx.
 void draw_key(rt::Ctx* c, float cx, float y, const char* action, const char* label = nullptr) {
     std::string s = label ? label : "";
-    if (!label) { std::lock_guard<std::recursive_mutex> l(g_in_mu); s = action_key(action); }
+    if (!label) { std::lock_guard l(g_in_mu); s = action_key(action); }
     const float full = text_width(c, s.c_str()) + 6 * ui_scale(), room = 38 * ui_scale();   // los botones van cada 39 dp
     const Scaled fitted(c, g_factor * std::min(1.0f, room / full));
     const float u = ui_scale(), w = std::max(std::min(full, room), 15 * u);
@@ -410,7 +410,7 @@ void draw_help(rt::Ctx* c) {
     Uint64 until;
     HelpLines lines;
     {
-        std::lock_guard<std::recursive_mutex> l(g_in_mu);
+        std::lock_guard l(g_in_mu);
         if (g_preview) until = rd<int32_t>(g::kMenuItem) == kRowHelpSize ? now + 1000 : 0;   // el deslizador de su tamaño
         else {
             if (pressed("ayuda")) shown = shown > now ? 0 : now + 15000;
@@ -607,7 +607,7 @@ bool graphics_render(uint64_t table, int selected, bool accept) {
     return false;
 }
 void draw_render_warning(rt::Ctx* c) {
-    std::lock_guard<std::recursive_mutex> lock(g_in_mu);
+    std::lock_guard lock(g_in_mu);
     if (SDL_GetTicks() >= g_render_warning_until) return;
     const char* heading = g_render_memory_warning ? tr("Not enough memory for this resolution", "Esta resolución requiere más memoria")
                                                   : tr("Could not change render resolution", "No se pudo cambiar la resolución de render");
@@ -669,7 +669,7 @@ void map_move() {
     last = now;
     float dx, dy;
     {
-        std::lock_guard<std::recursive_mutex> l(g_in_mu);
+        std::lock_guard l(g_in_mu);
         auto keys = [](const char* a) {   // solo el teclado: el stick derecho es el zoom
             float v = 0;
             for (auto& k : g_cfg.bindings(ControlContext::pause, true, a)) if (auto it = g_src.find("K:" + k); it != g_src.end()) v = std::max(v, it->second);
@@ -693,10 +693,10 @@ void draw_map_button(rt::Ctx* c) {   // abajo a la derecha, con su tecla; con la
     const char* t = tr("MAP", "MAPA");
     const float x0 = x1 - text_width(c, t) - 58 * u, y0 = y1 - 24 * u;
     draw_box(c, x0, y0, x1, y1, 0xf0000000, 0xf0000000);
-    const auto back = [&] { std::lock_guard<std::recursive_mutex> l(g_in_mu); return action_key("solo_mapa", ControlContext::pause); }();
+    const auto back = [&] { std::lock_guard l(g_in_mu); return action_key("solo_mapa", ControlContext::pause); }();
     draw_key(c, x0 + 23 * u, y0 + 4 * u, "solo_mapa", back.c_str());
     draw_text(c, x1 - 8 * u, y0 + 4 * u, t, 0xffffffff, 2);
-    std::lock_guard<std::recursive_mutex> l(g_in_mu);
+    std::lock_guard l(g_in_mu);
     const SDL_FRect r{x0, y0, x1 - x0, y1 - y0};
     if (r.x != g_map_button.x || r.w != g_map_button.w)   // para las pruebas (mapa.sh): dónde pulsar a cada escala
         log("mapa: botón en " + std::to_string((int)r.x) + "," + std::to_string((int)r.y) + " " + std::to_string((int)r.w) + "x" + std::to_string((int)r.h));
@@ -705,7 +705,7 @@ void draw_map_button(rt::Ctx* c) {   // abajo a la derecha, con su tecla; con la
 void draw_map_line(rt::Ctx* c) {   // los controles del modo, abajo; con la escala de la ayuda
     std::string s;
     {
-        std::lock_guard<std::recursive_mutex> l(g_in_mu);
+        std::lock_guard l(g_in_mu);
         const std::string back = action_key("solo_mapa", ControlContext::pause);
         s = g_pad_last ? tr("LS: move   LT RT, RS: zoom   A: tap (hold: pin)   B, ", "LS: mover   LT RT, RS: zoom   A: tocar (mantener: marcar)   B, ") + back + tr(": back", ": volver")
                        : tr("Drag, WASD, arrows: move   Ctrl + wheel, + -: zoom   Click: choose   Hold: pin   Esc, ",
@@ -722,7 +722,7 @@ void draw_map_line(rt::Ctx* c) {   // los controles del modo, abajo; con la esca
 bool menu_draw(rt::Ctx* c) {
     draw_render_warning(c);
     {
-        std::lock_guard<std::recursive_mutex> l(g_in_mu);
+        std::lock_guard l(g_in_mu);
         if (g_binding_prompt.active()) {
             {
                 Keep k(c);
@@ -804,7 +804,7 @@ void propose_binding(const Capture& capture, const std::string& name) {
     if (!removes) finish_binding_prompt(true);
 }
 bool binding_prompt_touch(int down, float x, float y) {
-    std::lock_guard<std::recursive_mutex> l(g_in_mu);
+    std::lock_guard l(g_in_mu);
     if (!g_binding_prompt.active()) return false;
     if (down == 1) {
         const SDL_FPoint point{x * (float)device().width, y * (float)device().height};
@@ -923,7 +923,7 @@ void save_options_menu() {
     std::vector<Option> o;
     decltype(g_binding_changes) pending;
     {
-        std::lock_guard<std::recursive_mutex> l(g_in_mu);
+        std::lock_guard l(g_in_mu);
         if (render) o.push_back({"ventana", "render_configurada", g_cfg.render_configured ? "true" : "false"});
         if (other) {
             char b[16];
@@ -944,7 +944,7 @@ void save_options_menu() {
         o.push_back({binding_section(static_cast<ControlContext>(scope / 2), scope % 2 == 0), name, toml_list(values)});
     }
     if (std::string err = save_options(g_cfg.path, o); !err.empty()) {
-        std::lock_guard<std::recursive_mutex> l(g_in_mu);
+        std::lock_guard l(g_in_mu);
         g_binding_changes.merge(pending);
         log("port.toml: " + err);
     }

@@ -34,7 +34,8 @@ compare-and-swap (theoretical ABA).
 | `relaxed` (default) | relaxed atomics; one unaligned volatile store when misaligned | Correct in all variants; about 8 % slower than `plain` on LZMA and Opus |
 | `hybrid` | relaxed only inside wait loops | Correct in the tests, but depends on a heuristic |
 
-`tests/litmus/` holds the concurrency tests (spin-wait, producer/consumer, LDXR/STXR and LSE counters, message passing, condvars, recursive mutexes, rwlocks).
+`tests/litmus/` holds the concurrency tests (spin-wait, producer/consumer, LDXR/STXR and LSE counters, message passing, condvars, recursive mutexes, rwlocks,
+locks in reused memory). `PB3_LITMUS_HILOS=16` runs them with 16 threads instead of 4.
 `__restrict` on the whole game was correct in `relaxed` mode but gave no measurable gain, so it is off.
 
 ## 3. Loading, threads and synchronisation
@@ -44,6 +45,10 @@ compare-and-swap (theoretical ABA).
 - Each guest thread is a host thread with its own `Ctx`, an 8 MB stack and a TLS block laid out like bionic (stack canary in slot 5).
 - bionic arm64 and glibc x86-64 use the same sizes for `pthread_mutex_t`, `pthread_cond_t` and `pthread_rwlock_t` (40, 48, 56 bytes), so the glibc objects
   live directly in guest memory. bionic's static initialisers are recognised on first use. A `static_assert` in `runtime/sync.cpp` checks the sizes.
+- On Windows the objects live in tables indexed by guest address. Each one also leaves a tag in guest memory; if the tag is gone, the game reused that memory and the
+  object goes back to its initial state in place, so a waiter still gets the next wake-up. `tests/test_sync.cpp` runs that branch on Linux. Until 0.8.4-3 a rwlock
+  released after writing stayed closed for ever with libc++. The game only writes to it when it streams its largest atlases (`memoria_mb` of 4096 or more), so only then
+  did loading freeze.
 - Exception: bionic's gdtoa declares 8-byte locks. `tools/libc/build_bionic_aosp.sh` renames those calls to full-size mutexes.
 
 ## 4. libbionic: Android's libm and part of libc
@@ -87,12 +92,26 @@ position. Source controls and the menu live in `input.cpp` and `hud.inc`. The na
   GPU memory for the whole system during the first mission, against 2.5 GB with emulation. Average quality is 45.6 dB PSNR over the 81 textures.
 - Data written by the CPU is converted there (basis_universal's bc7f) and cached on disk. Data written by the GPU (mipmaps on the first run) is converted by two compute
   passes, ASTC → RGBA8 → BC7, and is not cached because its quality is lower.
+- Compiling those two shaders takes RADV 6 s on an idle CPU and over 30 s while the game loads, and the game cannot draw until they are ready. So the launcher compiles
+  them before the game opens (`pb3_m4 --conversor`, `vk_prepare.inc`), on the GPU and with the device options the game will use, and stores the `VkPipelineCache` in
+  `bc7/conversor.bin`. The file is identified by GPU, driver version, `pipelineCacheUUID` and shader contents, and carries a hash. The launcher checks it before every
+  start, which takes 0.1 s, and compiles again when it does not match. If the game itself finds no valid file, it compiles while running, as before.
+  A failed compilation does not block the game: the user can retry or open it anyway. Only missing Vulkan or an incompatible GPU does.
 - Cache files are written to a temporary name, synced and renamed, and carry a hash. Killing the process repeatedly never left a damaged entry.
 - Host-visible memory that is not cached is remapped to a cached type: the game reads it back every frame, and doing so uncached took 27 % of the CPU time.
 - The game stamps its own mipmap cache with the path, size and date of the APK, so the launcher gives the copied `base.apk` a fixed date. With another date the
   first slow load is repeated.
 - A GPU job over about 2 s makes the kernel reset the GPU. `gpu_bench` never submits more than 4 Mtexels at once.
 - The Vulkan validation layers report two errors that come from the game's own calls: `VUID-vkCmdDraw-None-09600` and a write-after-write hazard between two copies.
+
+### Stalls
+
+If 10 s pass without a presented frame, and the window is visible or the game thread is ignoring a pause, `vk_watch.inc` appends a report to `atasco.txt`, next to `stderr.txt`, and
+repeats it at 30 and 60 s: the Vulkan call each thread is in, who holds and who waits for the layer's mutexes, the copy fence, the last `VkResult` and the memory in use.
+Then comes the machine (uptime, CPU threads, clocks, audio channels, gamepads) and a block per thread from `guest_watch.cpp`: the call or port hook it is in and for how
+long, the object it waits for, who holds it and who last signalled it, the guest backtrace, the CPU time used and its last 32 calls. Closing the window while the game thread
+is busy writes one more report. It only reads atomics, so it still works when those mutexes are stuck, and it never stops the game. The start, end and result of each texture converter compilation go to
+`stderr.txt`. `PB3_BC7_RETRASO=60` adds 60 s to the encoder's compilation, in the launcher or in the game, to test a slow driver.
 
 ### Frame limit
 

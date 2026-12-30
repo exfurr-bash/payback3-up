@@ -32,6 +32,7 @@
 #include <string>
 
 #include "android.hpp"
+#include "guest_watch.hpp"
 
 namespace rt {
 uint64_t export_addr(const std::string& name);
@@ -73,6 +74,7 @@ std::string save_files_snapshot() {
 int (*g_pump)() = nullptr;
 bool (*g_save_pending)() = nullptr;
 Activity g_activity;
+std::atomic<bool> g_paused{false};
 
 // Contenido de un directorio: ruta relativa, tamaño y FNV-1a de los bytes (para comparar las bandas).
 void list_dir(const std::string& root, const std::string& rel, std::map<std::string, std::string>& out) {
@@ -158,6 +160,7 @@ double since_oncreate_ms() { return g_t0.time_since_epoch().count() ? ms_since_s
 void set_save_pending(bool (*f)()) { g_save_pending = f; }
 void set_host_pump(int (*pump)()) { g_pump = pump; }
 const Activity& activity() { return g_activity; }
+bool activity_paused() { return g_paused; }
 uint64_t activity_native(const std::string& name) {
     for (auto& n : jni_natives())
         if (n.cls == "com/google/androidgamesdk/GameActivity" && n.name == name) return n.fn;
@@ -183,6 +186,7 @@ int run_lifecycle(const std::string& out_dir, int timeout_s) {
     if (!init) { log("no existe initializeNativeCode"); return 3; }
 
     g_t0 = std::chrono::steady_clock::now();
+    log(host_report());
     trace_note("ciclo: onCreate -> initializeNativeCode");
     const Paths& p = paths();
     uint64_t handle = call(c, g_base + init, env, act, java_string(p.internal_data), java_string(p.obb), java_string(p.external_data),
@@ -218,9 +222,11 @@ int run_lifecycle(const std::string& out_dir, int timeout_s) {
     const uint64_t in_front = export_addr("Java_net_apex_1designs_pb3_PaybackActivity_GAME_1SetInFront");
     if (!in_front) log("no existe GAME_SetInFront");
     auto resumed = [&](bool on) {
+        if (!on) g_paused = true;
         if (on) call_native("onResume", "onResumeNative", [&](uint64_t f) { call(c, f, env, act, handle); });
         if (in_front) trace_note(std::string("ciclo: GAME_SetInFront ") + (on ? "1" : "0")), call(c, g_base + in_front, env, act, on ? 1 : 0);
         if (!on) call_native("onPause", "onPauseNative", [&](uint64_t f) { call(c, f, env, act, handle); });
+        if (on) g_paused = false;
     };
     for (auto& s : steps) {
         pump(0);
@@ -273,6 +279,7 @@ int run_lifecycle(const std::string& out_dir, int timeout_s) {
     step("cierre: " + why);
     log("cierre: " + why + fmt_frames());
     std::ofstream(g_out + "/jni.txt") << java_calls();
+    vk_stall_closing();
     vk_report();   // antes del cierre: lo que se vio con el juego corriendo
     if (g_before_exit) g_before_exit(g_out);   // ídem (counts.tsv)
     step("onWindowFocusChanged(false)");

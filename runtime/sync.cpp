@@ -180,21 +180,19 @@ Shim find_sync_shim(const std::string& name) {
 // winpthreads no usa el mismo formato que bionic y sus tipos no caben en la memoria del invitado
 // (40/48/56 bytes). Se mantienen tablas propias dirección -> objeto del anfitrión; los
 // inicializadores estáticos de bionic (0, 1<<14, 2<<14) se reconocen al primer uso.
+//
+// Cada objeto deja además una marca en la memoria del invitado. Si al buscarlo no coincide, el juego liberó esa memoria y la
+// reutilizó con un inicializador estático: el de la tabla (quizá bloqueado) vuelve a su estado inicial. Se reinicia el mismo objeto,
+// sin cambiarlo por otro, y se despierta a quien esperara en él: en bionic el estado está en esa memoria y tampoco se queda sin aviso.
 #include <atomic>
 #include <condition_variable>
 #include <chrono>
 #include <ctime>
 #include <memory>
-#include <shared_mutex>
 #include <vector>
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
+#if __has_include(<pthread_time.h>)   // no está en Linux, donde tests/test_sync.cpp compila esta rama
 #include <pthread_time.h>
+#endif
 
 namespace rt {
 
@@ -210,34 +208,50 @@ void note(uint64_t a, uint32_t size) {
     g_objs[a] = size;
 }
 
-uint64_t cur_tid() { return (uint64_t)GetCurrentThreadId(); }
+uint64_t cur_tid() { static thread_local char here; return (uint64_t)&here; }
 
 struct GMutex {
+    uint32_t tag = 0;
     std::mutex mu;
     std::condition_variable cv;
     int kind = kKindNormal;
     int count = 0;
     uint64_t owner = 0;
     bool locked = false;
+    void reset() {
+        std::lock_guard<std::mutex> l(mu);
+        kind = kKindNormal, count = 0, owner = 0, locked = false;
+        cv.notify_all();
+    }
 };
 
 std::mutex g_tab_mu;
-std::map<uint64_t, std::shared_ptr<GMutex>> g_mutexes;
-std::map<uint64_t, std::shared_ptr<std::shared_mutex>> g_rwlocks;
+uint32_t g_last_tag = 0;
+constexpr uint64_t kTag = 24;   // dentro de los 40, 48 y 56 bytes de mutex, condvar y rwlock
+template <class T> using Table = std::map<uint64_t, std::shared_ptr<T>>;
+// Con g_tab_mu tomado. init: el juego lo inicializa ahora.
+template <class T> std::shared_ptr<T> get_obj(Table<T>& tab, uint64_t a, bool init = false) {
+    auto& o = tab[a];
+    if (!o) o = std::make_shared<T>();
+    else if (!init && ld<uint32_t>(a + kTag) == o->tag) return o;
+    else o->reset();
+    st<uint32_t>(a + kTag, o->tag = ++g_last_tag);
+    return o;
+}
+Table<GMutex> g_mutexes;
 
 std::shared_ptr<GMutex> mutex_obj(uint64_t a) {
     note(a, 40);
     std::lock_guard<std::mutex> l(g_tab_mu);
-    auto it = g_mutexes.find(a);
-    if (it != g_mutexes.end()) return it->second;
-    auto m = std::make_shared<GMutex>();
+    const uint32_t last = g_last_tag;
+    auto m = get_obj(g_mutexes, a);
+    if (g_last_tag == last) return m;
     // Inicializador estático de bionic: primera palabra 0 / 1<<14 / 2<<14.
     uint32_t w0 = ld<uint32_t>(a);
     if (w0 == 0x4000) { m->kind = kKindRecursive; st<uint32_t>(a, 0); }
     else if (w0 == 0x8000) { m->kind = kKindErrorcheck; st<uint32_t>(a, 0); }
     // Como glibc: __kind en +16 para que las comparaciones con el oráculo cuadren.
     st<int32_t>(a + 16, m->kind);
-    g_mutexes[a] = m;
     return m;
 }
 
@@ -285,33 +299,32 @@ int mutex_unlock(uint64_t a) {
 int mutex_destroy(uint64_t a) {
     note(a, 40);
     std::lock_guard<std::mutex> l(g_tab_mu);
-    auto it = g_mutexes.find(a);
-    if (it == g_mutexes.end()) return 0;
-    {
+    if (auto it = g_mutexes.find(a); it != g_mutexes.end() && it->second->tag == ld<uint32_t>(a + kTag)) {
         std::lock_guard<std::mutex> ml(it->second->mu);
         if (it->second->locked) return kEBusy;
     }
-    g_mutexes.erase(it);
+    g_mutexes.erase(a);
     return 0;
 }
 
 struct GCond {
+    uint32_t tag = 0;
     std::mutex mu;
     std::condition_variable cv;
     unsigned seq = 0;
     int clock = 0;   // 0 REALTIME, 1 MONOTONIC
+    void reset() {
+        std::lock_guard<std::mutex> l(mu);
+        clock = 0, seq++;
+        cv.notify_all();
+    }
 };
 
-std::map<uint64_t, std::shared_ptr<GCond>> g_conds;
-std::shared_ptr<GCond> cond_obj(uint64_t a, bool create) {
-    if (create) note(a, 48);
+Table<GCond> g_conds;
+std::shared_ptr<GCond> cond_obj(uint64_t a) {
+    note(a, 48);
     std::lock_guard<std::mutex> l(g_tab_mu);
-    auto it = g_conds.find(a);
-    if (it != g_conds.end()) return it->second;
-    if (!create) return nullptr;
-    auto c = std::make_shared<GCond>();
-    g_conds[a] = c;
-    return c;
+    return get_obj(g_conds, a);
 }
 
 uint64_t X(Ctx* c, int i) { return c->x[i]; }
@@ -331,14 +344,12 @@ void sh_pthread_mutex_init(Ctx* c) {
     uint64_t a = X(c, 0);
     int kind = X(c, 1) ? (int)(ld<int64_t>(X(c, 1)) & 0xf) : kKindNormal;
     if (kind < 0 || kind > 2) kind = kKindNormal;
-    auto m = std::make_shared<GMutex>();
-    m->kind = kind;
     {
         std::lock_guard<std::mutex> l(g_tab_mu);
-        g_mutexes[a] = m;
+        for (int i = 0; i < 40; i += 4) st<uint32_t>(a + i, 0);
+        st<int32_t>(a + 16, kind);
+        get_obj(g_mutexes, a, true)->kind = kind;
     }
-    for (int i = 0; i < 40; i += 4) st<uint32_t>(a + i, 0);
-    st<int32_t>(a + 16, kind);
     note(a, 40);
     ret(c, 0);
 }
@@ -357,11 +368,9 @@ void sh_pthread_condattr_setclock(Ctx* c) {
     ret(c, 0);
 }
 void sh_pthread_cond_init(Ctx* c) {
-    auto cond = std::make_shared<GCond>();
-    if (X(c, 1)) cond->clock = (int)((ld<int64_t>(X(c, 1)) >> 1) & 1);
     {
         std::lock_guard<std::mutex> l(g_tab_mu);
-        g_conds[X(c, 0)] = cond;
+        get_obj(g_conds, X(c, 0), true)->clock = X(c, 1) ? (int)((ld<int64_t>(X(c, 1)) >> 1) & 1) : 0;
     }
     note(X(c, 0), 48);
     ret(c, 0);
@@ -369,25 +378,25 @@ void sh_pthread_cond_init(Ctx* c) {
 void sh_pthread_cond_destroy(Ctx* c) {
     note(X(c, 0), 48);
     std::lock_guard<std::mutex> l(g_tab_mu);
-    g_conds.erase(X(c, 0));
+    if (auto it = g_conds.find(X(c, 0)); it != g_conds.end()) it->second->reset(), g_conds.erase(it);
     ret(c, 0);
 }
 void sh_pthread_cond_signal(Ctx* c) {
-    auto cond = cond_obj(X(c, 0), false);
-    if (!cond) { ret(c, 0); return; }
-    { std::lock_guard<std::mutex> l(cond->mu); cond->seq++; }
+    auto cond = cond_obj(X(c, 0));
+    // Avisar con cond->mu tomado: si no, un hilo que empezara a esperar justo ahora podría llevarse el aviso de otro.
+    std::lock_guard<std::mutex> l(cond->mu);
+    cond->seq++;
     cond->cv.notify_one();
     ret(c, 0);
 }
 void sh_pthread_cond_broadcast(Ctx* c) {
-    auto cond = cond_obj(X(c, 0), false);
-    if (!cond) { ret(c, 0); return; }
+    auto cond = cond_obj(X(c, 0));
     { std::lock_guard<std::mutex> l(cond->mu); cond->seq++; }
     cond->cv.notify_all();
     ret(c, 0);
 }
 void sh_pthread_cond_wait(Ctx* c) {
-    auto cond = cond_obj(X(c, 0), true);
+    auto cond = cond_obj(X(c, 0));
     auto m = mutex_obj(X(c, 1));
     uint64_t tid = cur_tid();
     unsigned s;
@@ -409,7 +418,7 @@ void sh_pthread_cond_wait(Ctx* c) {
     ret(c, 0);
 }
 void sh_pthread_cond_timedwait(Ctx* c) {
-    auto cond = cond_obj(X(c, 0), true);
+    auto cond = cond_obj(X(c, 0));
     auto m = mutex_obj(X(c, 1));
     // El invitado es arm64 (timespec con dos enteros de 64 bits); en Windows el long de mingw
     // es de 32, as�� que se lee a mano en vez de reinterpretar como el timespec del anfitri��n.
@@ -468,22 +477,46 @@ void sh_pthread_cond_timedwait(Ctx* c) {
 }
 
 // ---------------------------------------------------------------- rwlock shims
-std::shared_ptr<std::shared_mutex> rw_obj(uint64_t a) {
+// Con std::shared_mutex no se sabe si quien suelta lo tenía para leer o para escribir, y soltarlo mal deja el de libc++ cerrado
+// para siempre. Como en glibc y bionic, un escritor en espera no frena a los lectores.
+struct GRwlock {
+    uint32_t tag = 0;
+    std::mutex mu;
+    std::condition_variable cv;
+    int readers = 0;
+    bool writer = false;
+    void reset() {
+        std::lock_guard<std::mutex> l(mu);
+        readers = 0, writer = false;
+        cv.notify_all();
+    }
+};
+Table<GRwlock> g_rwlocks;
+std::shared_ptr<GRwlock> rw_obj(uint64_t a) {
     note(a, 56);
     std::lock_guard<std::mutex> l(g_tab_mu);
-    auto it = g_rwlocks.find(a);
-    if (it != g_rwlocks.end()) return it->second;
-    auto rw = std::make_shared<std::shared_mutex>();
-    g_rwlocks[a] = rw;
-    return rw;
+    return get_obj(g_rwlocks, a);
 }
-void sh_pthread_rwlock_rdlock(Ctx* c) { rw_obj(X(c, 0))->lock_shared(); ret(c, 0); }
-void sh_pthread_rwlock_wrlock(Ctx* c) { rw_obj(X(c, 0))->lock(); ret(c, 0); }
+void sh_pthread_rwlock_rdlock(Ctx* c) {
+    auto rw = rw_obj(X(c, 0));
+    std::unique_lock<std::mutex> l(rw->mu);
+    rw->cv.wait(l, [&] { return !rw->writer; });
+    rw->readers++;
+    ret(c, 0);
+}
+void sh_pthread_rwlock_wrlock(Ctx* c) {
+    auto rw = rw_obj(X(c, 0));
+    std::unique_lock<std::mutex> l(rw->mu);
+    rw->cv.wait(l, [&] { return !rw->writer && !rw->readers; });
+    rw->writer = true;
+    ret(c, 0);
+}
 void sh_pthread_rwlock_unlock(Ctx* c) {
     auto rw = rw_obj(X(c, 0));
-    // shared_mutex no dice si se tiene compartido o exclusivo: se intenta exclusivo primero.
-    if (rw->try_lock()) rw->unlock();
-    else rw->unlock_shared();
+    std::lock_guard<std::mutex> l(rw->mu);
+    if (rw->writer) rw->writer = false;
+    else if (rw->readers) rw->readers--;
+    if (!rw->readers) rw->cv.notify_all();
     ret(c, 0);
 }
 
@@ -493,37 +526,30 @@ struct GSem {
     std::condition_variable cv;
     unsigned count = 0;
 };
-std::map<uint64_t, std::shared_ptr<GSem>> g_sems;
-void sh_sem_init(Ctx* c) {
-    auto s = std::make_shared<GSem>();
-    {
-        std::lock_guard<std::mutex> l(g_tab_mu);
-        g_sems[X(c, 0)] = s;
-    }
+Table<GSem> g_sems;
+// Como en Linux, el que aún no está en la tabla se crea a 0: un sem_post anterior a la espera no se pierde.
+std::shared_ptr<GSem> sem_obj(uint64_t a) {
+    std::lock_guard<std::mutex> l(g_tab_mu);
+    auto& s = g_sems[a];
+    if (!s) s = std::make_shared<GSem>();
+    return s;
+}
+void sh_sem_init(Ctx* c) {   // en el mismo objeto: quien esperara en él sigue recibiendo los avisos
+    auto s = sem_obj(X(c, 0));
     std::lock_guard<std::mutex> l(s->mu);
     s->count = (unsigned)X(c, 2);
+    s->cv.notify_all();
     ret(c, 0);
 }
 void sh_sem_post(Ctx* c) {
-    std::shared_ptr<GSem> s;
-    {
-        std::lock_guard<std::mutex> l(g_tab_mu);
-        auto it = g_sems.find(X(c, 0));
-        if (it != g_sems.end()) s = it->second;
-    }
-    if (!s) { ret(c, (uint32_t)-1); return; }
-    { std::lock_guard<std::mutex> l(s->mu); s->count++; }
+    auto s = sem_obj(X(c, 0));
+    std::lock_guard<std::mutex> l(s->mu);
+    s->count++;
     s->cv.notify_one();
     ret(c, 0);
 }
 void sh_sem_wait(Ctx* c) {
-    std::shared_ptr<GSem> s;
-    {
-        std::lock_guard<std::mutex> l(g_tab_mu);
-        auto it = g_sems.find(X(c, 0));
-        if (it != g_sems.end()) s = it->second;
-    }
-    if (!s) { ret(c, (uint32_t)-1); return; }
+    auto s = sem_obj(X(c, 0));
     std::unique_lock<std::mutex> l(s->mu);
     s->cv.wait(l, [&] { return s->count > 0; });
     s->count--;
