@@ -9,6 +9,7 @@
 #include <ostream>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace host::f7 {
 enum Option {
@@ -55,6 +56,11 @@ enum Option {
     language,
     reset,
     close,
+    auto_backups,
+    profile_slot,
+    profile_save,
+    profile_load,
+    profile_undo,
     count
 };
 struct Entry {
@@ -103,17 +109,30 @@ inline constexpr Entry entries[] = {{"Health", "Vida", 2},
                                     {"Terminal debug", "Diagnostico no terminal", 1},
                                     {"Language / Idioma", "Language / Idioma", 1},
                                     {"Reset F7 settings", "Restaurar ajustes F7", 0},
-                                    {"Close", "Fechar", 0}};
+                                    {"Close", "Fechar", 0},
+                                    {"Auto backups", "Backups automaticos", 0},
+                                    {"Profile", "Perfil", 0},
+                                    {"Save as...", "Salvar como...", 0},
+                                    {"Load profile", "Carregar perfil", 0},
+                                    {"Undo last load", "Desfazer carga", 0}};
 static_assert(std::size(entries) == count);
-inline constexpr int pages[] = {health, repair, quality, radio_source, weather, diagnostics, count};
 inline constexpr bool radio_row(int row) { return row >= radio_source && row < weather; }
-inline constexpr const char* titles[][2] = {{"Player", "Jogador"},
-                                            {"Vehicle & camera", "Veiculo e camera"},
-                                            {"Graphics", "Graficos"},
-                                            {"Radio", "Radio"},
-                                            {"Weather & time", "Clima e hora"},
-                                            {"Preferences", "Preferencias"}};
-inline constexpr int page_count = (int)std::size(titles);
+struct Page {
+    Option first, end;
+    const char *en, *pt;
+};
+inline constexpr Page pages[] = {{health, repair, "Player", "Jogador"},
+                                 {repair, quality, "Vehicle & camera", "Veiculo e camera"},
+                                 {quality, radio_source, "Graphics", "Graficos"},
+                                 {radio_source, weather, "Radio", "Radio"},
+                                 {weather, diagnostics, "Weather & time", "Clima e hora"},
+                                 {count, count, "Favorites", "Favoritos"},
+                                 {profile_slot, count, "Profiles", "Perfis"},
+                                 {diagnostics, profile_slot, "Preferences", "Preferencias"}};
+inline constexpr int page_count = (int)std::size(pages);
+inline constexpr int favorites_page = 5;
+inline constexpr size_t max_pins = 8;
+inline constexpr int backup_limits[] = {0, 3, 5, 10};
 inline constexpr int capacities[] = {250, 100, 500, 100, 500, 50, 5, 4800, 100, 50, 400};
 // Slot order is the game's fnAmmo order, distinct from both weapon IDs and HUD order.
 inline constexpr int slots[] = {2, 6, 3, 4, 5, 7, 8, 9, 1, 10, 11};
@@ -147,17 +166,43 @@ struct State {
         return values;
     }
     std::array<int, count> settings = defaults();
+    std::vector<Option> pins;
+    int backup_index = 0; // Global launcher policy, never part of a gameplay profile.
     int page = 0, row = 0;
     bool open = false;
     int value(Option o) const { return settings[o]; }
     const char* tr(const char* en, const char* pt) const { return settings[language] ? pt : en; }
+    int rows() const {
+        return page == favorites_page ? int(pins.size()) : pages[page].end - pages[page].first;
+    }
+    Option at(int index) const {
+        if (index >= rows()) return count;
+        return page == favorites_page ? pins[index] : Option(pages[page].first + index);
+    }
+    bool pinned(int option) const { return std::find(pins.begin(), pins.end(), option) != pins.end(); }
+    bool toggle_pin() {
+        if (row < 0 || row >= diagnostics) return false;
+        auto pos = std::find(pins.begin(), pins.end(), row);
+        if (pos == pins.end()) {
+            if (pins.size() >= max_pins) return false;
+            pins.push_back(Option(row));
+        } else {
+            const int index = int(pos - pins.begin());
+            pins.erase(pos);
+            if (page == favorites_page) row = at(index < rows() ? index : 0);
+        }
+        return true;
+    }
     void next_page(int step) {
         page = (page + step + page_count) % page_count;
-        row = pages[page];
+        row = at(0);
     }
     void next_row(int step) {
-        const int lo = pages[page], n = pages[page + 1] - lo;
-        row = lo + (row - lo + step + n) % n;
+        const int n = rows();
+        if (!n) return;
+        int index = 0;
+        while (index < n && at(index) != row) ++index;
+        row = at((index + step + n) % n);
     }
     void change(Option o, int delta) {
         if (o == natural) {
@@ -176,6 +221,8 @@ struct State {
     }
     const char* label(Option o) const {
         const int v = value(o);
+        if (o == auto_backups)
+            return std::array{tr("Off", "Nao"), tr("Keep 3", "Manter 3"), tr("Keep 5", "Manter 5"), tr("Keep 10", "Manter 10")}[backup_index];
         if (!entries[o].last) return tr("Apply", "Aplicar");
         if (o == weather)
             return std::array{tr("Game", "Jogo"),      tr("Clear", "Limpo"),
@@ -217,13 +264,33 @@ struct State {
             if (tag != "F7-UP-3" && i == anti_ragdoll) continue;
             if (!(in >> values[i]) || values[i] < 0 || values[i] > entries[i].last) return false;
         }
+        std::vector<Option> loaded_pins;
+        in >> std::ws;
+        if (!in.eof()) {
+            int n;
+            if (!(in >> tag >> n) || tag != "F7-PINS-1" || n < 0 || n > int(max_pins)) return false;
+            for (int i = 0, id; i < n; ++i) {
+                if (!(in >> id) || id < 0 || id >= diagnostics ||
+                    std::find(loaded_pins.begin(), loaded_pins.end(), id) != loaded_pins.end()) return false;
+                loaded_pins.push_back(Option(id));
+            }
+            in >> std::ws;
+            if (!in.eof()) return false;
+        }
         settings = values;
+        pins = std::move(loaded_pins);
+        if (page == favorites_page) row = at(0);
         return true;
     }
     void save(std::ostream& out) const {
         out << "F7-UP-3";
         for (Option i : profile_v3) out << " " << settings[i];
         out << "\n";
+        if (!pins.empty()) {
+            out << "F7-PINS-1 " << pins.size();
+            for (auto option : pins) out << " " << int(option);
+            out << "\n";
+        }
     }
 };
 

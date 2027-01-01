@@ -75,9 +75,13 @@ def respaldos(motor):
     return Path(motor.DATOS, "respaldos", "partidas")
 
 
+def auto_folder(motor):
+    return Path(motor.PORT_TOML).parent / "Backups"
+
+
 def plan(motor, accion):
     protegidas = [*carpetas(motor).values(), Path(motor.PARTIDAS, "data", "fotos"),
-                  Path(motor.DATOS, "juego"), Path(motor.PORT_TOML), respaldos(motor)]
+                  Path(motor.DATOS, "juego"), Path(motor.PORT_TOML), respaldos(motor), auto_folder(motor)]
     protegidas.extend(Path(os.environ[v]).absolute() for v in ("PB3_DATA", "PB3_EXT", "PB3_CONFIG")
                       if os.environ.get(v))
     protegidas = [r.resolve() for r in protegidas]
@@ -185,14 +189,18 @@ def limpiar_temporal(ruta):
         ruta.unlink(missing_ok=True)
 
 
-def respaldar(motor, control):
+def respaldar(motor, control, *, automatic=False):
     raiz = verificar_rutas_partidas(motor)
-    destino = respaldos(motor)
+    destino = auto_folder(motor) if automatic else respaldos(motor)
+    if automatic and (destino.is_symlink() or destino.resolve().is_relative_to(raiz.resolve())
+                      or raiz.resolve().is_relative_to(destino.resolve())):
+        raise configuracion.ErrorConfig("carpeta", "Invalid automatic backup folder.")
     destino.mkdir(parents=True, exist_ok=True, mode=0o700)
-    tmp = destino / ".respaldo.tmp"
-    limpiar_temporal(tmp)
     fecha = datetime.now().astimezone()
     nombre = fecha.strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:12]
+    tmp = destino / (f".auto-{nombre}.tmp" if automatic else ".respaldo.tmp")
+    if not automatic:
+        limpiar_temporal(tmp)
     tmp.mkdir(mode=0o700)
     try:
         datos = tmp / "partidas"
@@ -200,8 +208,10 @@ def respaldar(motor, control):
         originales = recorrer(raiz, control, fotos_en_partidas(motor, raiz), datos)
         if originales != recorrer(datos, control, set()):
             raise configuracion.ErrorConfig("partidas", "La copia no coincide con las partidas.")
-        motor.escribir_json(str(tmp / "respaldo.json"),
-                            {"formato": 1, "id": nombre, "fecha": fecha.isoformat(), "archivos": originales})
+        ficha = {"formato": 1, "id": nombre, "fecha": fecha.isoformat(), "archivos": originales}
+        if automatic:
+            ficha["f7_auto"] = True
+        motor.escribir_json(str(tmp / "respaldo.json"), ficha)
         motor.sincronizar(tmp, control)
         control.comprobar()
         motor.renombrar(tmp, destino / nombre)
@@ -211,27 +221,62 @@ def respaldar(motor, control):
     return nombre
 
 
-def manifiesto(motor, nombre):
+def manifiesto(motor, nombre, *, automatic=False):
     if not isinstance(nombre, str) or not ID_RESPALDO.fullmatch(nombre):
         return {}
-    ruta = respaldos(motor) / nombre
+    ruta = (auto_folder(motor) if automatic else respaldos(motor)) / nombre
     ficha = ruta / "respaldo.json"
-    if ruta.is_symlink() or ficha.is_symlink():
+    if ruta.is_symlink() or ficha.is_symlink() or (ruta / "partidas").is_symlink() or (automatic and ruta.parent.is_symlink()):
         return {}
     datos = motor.leer_json(ficha)
+    if automatic and datos.get("f7_auto") is not True:
+        return {}
     if (datos.get("id") == nombre and datos.get("formato") == 1 and isinstance(datos.get("fecha"), str)
             and isinstance(datos.get("archivos"), dict) and (ruta / "partidas").is_dir()):
         return datos
     return {}
 
 
+def snapshots(motor, automatic):
+    folder = auto_folder(motor) if automatic else respaldos(motor)
+    if not folder.is_dir() or folder.is_symlink():
+        return []
+    items = [item for path in folder.iterdir() if (item := manifiesto(motor, path.name, automatic=automatic))]
+    return sorted(items, key=lambda item: item["fecha"], reverse=True)
+
+
+def auto_backup(motor, control):
+    # Called before spawning the game, while the launcher holds its exclusive lock.
+    policy = Path(motor.PORT_TOML).parent / "auto-backups.txt"
+    if not policy.is_file() or policy.is_symlink() or policy.stat().st_size > 16:
+        return
+    limit = {b"3": 3, b"5": 5, b"10": 10}.get(policy.read_bytes().strip())
+    if not limit or any(os.environ.get(k) for k in ("PB3_DATA", "PB3_EXT")):
+        return
+    root = verificar_rutas_partidas(motor)
+    current = recorrer(root, control, fotos_en_partidas(motor, root))
+    if not any(value and name != "data/device_id" for name, value in current.items()):
+        return
+    folder = auto_folder(motor)
+    old = snapshots(motor, True)
+    unchanged = (old and old[0]["archivos"] == current and
+                 recorrer(folder / old[0]["id"] / "partidas", control, set()) == current)
+    created = None if unchanged else respaldar(motor, control, automatic=True)
+    # Never prune before a verified copy exists. Leave edited folders and manual backups alone.
+    for item in old[limit - int(created is not None):]:
+        control.comprobar()
+        path = folder / item["id"]
+        if (not path.is_symlink() and {f.name for f in path.iterdir()} == {"partidas", "respaldo.json"}
+                and item["archivos"] == recorrer(path / "partidas", control, set())):
+            shutil.rmtree(path)
+    return created
+
+
 def listar_respaldos(motor):
     verificar_rutas_partidas(motor)
-    ruta = respaldos(motor)
-    if not ruta.is_dir():
-        return []
-    return [{"id": r.name, "fecha": d["fecha"]} for r in sorted(ruta.iterdir(), reverse=True)
-            if (d := manifiesto(motor, r.name))]
+    copies = [{"id": ("auto-" if auto else "") + d["id"], "fecha": d["fecha"]}
+              for auto in (False, True) for d in snapshots(motor, auto)]
+    return sorted(copies, key=lambda item: item["fecha"], reverse=True)
 
 
 def intercambiar(a, b):
@@ -249,10 +294,13 @@ def intercambiar(a, b):
 
 def restaurar(motor, control, nombre):
     raiz = verificar_rutas_partidas(motor)
-    ficha = manifiesto(motor, nombre)
+    automatic = isinstance(nombre, str) and nombre.startswith("auto-")
+    if automatic:
+        nombre = nombre[5:]
+    ficha = manifiesto(motor, nombre, automatic=automatic)
     if not ficha:
         raise configuracion.ErrorConfig("respaldo", "Elige un respaldo creado por el lanzador.")
-    origen = respaldos(motor) / nombre / "partidas"
+    origen = (auto_folder(motor) if automatic else respaldos(motor)) / nombre / "partidas"
     excluidas = fotos_en_partidas(motor, raiz)
     if any(Path(r).is_relative_to(foto) for r in ficha["archivos"] for foto in excluidas):
         raise configuracion.ErrorConfig("respaldo", "El respaldo incluye una carpeta reservada para fotos.")

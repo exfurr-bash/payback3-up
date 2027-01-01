@@ -2,6 +2,8 @@
 // g_in_mu. Only the simulation callbacks below touch the local actor.
 struct F7Session {
     f7::State ui;
+    f7::Profiles profiles;
+    bool safe = false;
     f7::Boost boost;
     f7::Inventory inventory;
     f7::Events events;
@@ -25,25 +27,34 @@ void f7_note(const std::string& message) {
 }
 #include "f7_radio.inc"
 
+#include "f7_profiles.inc"
+
 void f7_init() {
+    const auto* safe = std::getenv("PB3_F7_SAFE");
+    f7s.safe = safe && std::string_view(safe) == "1";
+    if (f7s.safe) {
+        f7s.ui.settings.fill(0);
+        std::fprintf(stderr, "[F7] Safe mode: hooks and menu disabled for this session\n");
+        return;
+    }
     if (g_cfg.path.empty() || g_cfg.path == "/dev/null") return;
     f7s.config = g_cfg.path + ".f7";
-    std::ifstream file(std::filesystem::path(std::u8string(f7s.config.begin(), f7s.config.end())));
+    std::ifstream file(f7_path(f7s.config));
     if (file && f7s.ui.load(file)) f7s.update_graphics = f7::custom_graphics(f7s.ui);
-}
-void f7_save() {
-    if (f7s.config.empty()) return;
-    const auto temp = f7s.config + ".tmp";
-    std::ofstream out(std::filesystem::path(std::u8string(temp.begin(), temp.end())), std::ios::trunc);
-    f7s.ui.save(out);
-    out.close();
-    if (!out || !SDL_RenamePath(temp.c_str(), f7s.config.c_str())) {
-        std::remove(temp.c_str());
-        f7_note(f7s.ui.tr("Could not save F7", "Erro ao salvar F7"));
+    const auto policy = f7_path(f7_sibling("auto-backups.txt"));
+    std::error_code ec;
+    if (!std::filesystem::is_symlink(policy, ec) && std::filesystem::file_size(policy, ec) <= 16) {
+        std::ifstream file(policy);
+        std::string limit, extra;
+        if (file >> limit && !(file >> extra))
+            for (size_t i = 0; i < std::size(f7::backup_limits); ++i)
+                if (limit == std::to_string(f7::backup_limits[i])) f7s.ui.backup_index = int(i);
     }
+    f7_refresh_profiles();
 }
 void f7_close() {
     f7s.ui.open = false;
+    f7s.profiles.editing = false;
     f7s.back.cancel();
     clear_context_input();
 }
@@ -56,6 +67,20 @@ void f7_open() {
 void f7_select(f7::Option option, int direction) {
     using namespace f7;
     auto& s = f7s.ui;
+    if (option == count || f7s.safe) return;
+    if (option >= profile_slot) {
+        f7_profile_select(option, direction);
+        return;
+    }
+    if (option == auto_backups) {
+        const int n = int(std::size(backup_limits));
+        const int next = (s.backup_index + n + direction) % n;
+        if (f7_write(f7_sibling("auto-backups.txt"), [&](auto& out) { out << backup_limits[next] << '\n'; })) {
+            s.backup_index = next;
+            f7_note(s.tr("Backup policy saved", "Regra de backup salva"));
+        } else f7_note(s.tr("Save failed", "Falha ao salvar"));
+        return;
+    }
     if (radio_row(option)) {
         f7_radio_select(option, direction);
         return;
@@ -84,13 +109,7 @@ void f7_select(f7::Option option, int direction) {
         if (option == reset || option == natural) f7s.storm_until = 0;
         s.change(option, direction);
         if ((option >= quality && option <= hdr) || option == reset) f7s.update_graphics = true;
-        if (option == reset) {
-            f7s.command = count;
-            f7s.center = false;
-            f7s.center_until = 0;
-            f7s.boost.reset();
-            f7s.inventory = {};
-        }
+        if (option == reset) f7_clear_effects();
         if (option == recover) f7s.inventory = {};
         if (s.value(diagnostics)) std::fprintf(stderr, "[F7] %s = %s\n", entries[option].en, s.label(option));
         f7_save();
@@ -114,6 +133,7 @@ void f7_cancel_input() {
     else f7s.back.cancel();
 }
 bool f7_event(const Ev& e) {
+    if (f7s.safe) return false;
     std::lock_guard lock(g_in_mu);
     auto& s = f7s.ui;
     if (f7_input_blocked()) {
@@ -169,7 +189,21 @@ bool f7_event(const Ev& e) {
         return true;
     }
     if (!g_wait_release.insert(src).second) return true;
+    if (f7s.profiles.editing) {
+        f7_edit_profile(e.name);
+        return true;
+    }
     switch (f7::navigate(s, e.name)) {
+    case f7::Navigation::pin: {
+        const auto original = s;
+        const bool remove = s.pinned(s.row);
+        if (!s.toggle_pin()) f7_note(s.tr("8 favorites maximum", "Limite de 8 favoritos"));
+        else if (!f7_save()) {
+            s = original;
+            f7_note(s.tr("Could not save favorites", "Erro ao salvar favoritos"));
+        } else f7_note(remove ? s.tr("Unpinned", "Removido") : s.tr("Pinned", "Favorito salvo"));
+        break;
+    }
     case f7::Navigation::close: f7_close(); break;
     case f7::Navigation::apply: f7_select(static_cast<f7::Option>(s.row), 1); break;
     case f7::Navigation::previous: f7_select(static_cast<f7::Option>(s.row), -1); break;
@@ -183,8 +217,10 @@ void f7_draw(rt::Ctx* c) {
     const auto& s = f7s.ui;
     const auto now = SDL_GetTicks();
     const auto notice = now < f7s.notice_until ? std::string_view(f7s.notice) : std::string_view{};
-    const auto radio = s.open && f7::radio_row(s.row) ? f7_radio_view(true) : f7::RadioView{};
-    const auto lines = f7::menu_lines(s, f7s.mode == FOOT, f7s.events, now, notice, radio);
+    const bool radio_visible = s.open && (f7::radio_row(s.row) ||
+        (s.page == f7::favorites_page && std::any_of(s.pins.begin(), s.pins.end(), f7::radio_row)));
+    const auto radio = radio_visible ? f7_radio_view(f7::radio_row(s.row)) : f7::RadioView{};
+    const auto lines = f7::menu_lines(s, f7s.mode == FOOT, f7s.events, now, notice, radio, f7s.profiles);
     if (!lines.empty()) draw_help_lines(c, lines, 1);
 }
 
@@ -259,6 +295,7 @@ void f7_skip_recovery(uint64_t obj) {
 }
 
 void f7_begin(rt::Ctx* c, Mode mode, uint64_t obj) {
+    if (f7s.safe) return;
     using namespace f7;
     auto& s = f7s.ui;
     if (g_preview || mode == NONE || !obj) {

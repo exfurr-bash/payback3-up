@@ -363,6 +363,9 @@ Ventana::Ventana(ComandoMotor comando, const QString &ruta, bool espanolSistema)
         "QPushButton#principal:disabled { background: palette(window); color: palette(mid);"
         " border: 1px solid palette(mid); font-weight: normal; }");
     connect(principal, &QPushButton::clicked, this, &Ventana::activar);
+    safeMode = new QPushButton;
+    safeMode->setObjectName("f7SafeMode");
+    connect(safeMode, &QPushButton::clicked, this, [this] { iniciar("jugar", "f7-safe"); });
     impedimento = etiqueta();
     impedimento->setObjectName("impedimento");
     impedimento->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
@@ -375,6 +378,7 @@ Ventana::Ventana(ComandoMotor comando, const QString &ruta, bool espanolSistema)
     pie->addWidget(detener);
     pie->addStretch();
     pie->addWidget(impedimento, 1);
+    pie->addWidget(safeMode);
     pie->addWidget(principal);
 
     auto *panel = new QWidget;
@@ -406,7 +410,7 @@ Ventana::Ventana(ComandoMotor comando, const QString &ruta, bool espanolSistema)
     marco->addStretch(0);
 
     QWidget *ordenTab[] = {tema, idioma, seleccion, archivo, carpeta, telefono, cambiarApk, error, detallesFallo, datosFallo,
-                          abrirCarpetaRegistro, hilos, detallesPlan, comprobar, configuracion, mantenimiento, verRegistro, detener, principal};
+                          abrirCarpetaRegistro, hilos, detallesPlan, comprobar, configuracion, mantenimiento, verRegistro, detener, safeMode, principal};
     for (size_t i = 1; i < std::size(ordenTab); ++i)
         setTabOrder(ordenTab[i - 1], ordenTab[i]);
 
@@ -455,6 +459,9 @@ void Ventana::retraducir()
     cambiarTelefono->setText(telefono->text());
     configuracion->setText(texto("Con&figuración…", "&Settings…"));
     mantenimiento->setText(texto("&Mantenimiento…", "&Maintenance…"));
+    safeMode->setText(texto("Modo seguro", "Safe mode"));
+    safeMode->setToolTip(texto("Juega una vez sin F7 y con ajustes temporales. Usa tus partidas habituales.",
+                               "Play once without F7 using temporary settings. Your usual saves are still active."));
     grupoRequisitos->setTitle(texto("Requisitos del equipo", "System requirements"));
     detallesPlan->setText(texto("Detalles", "Details"));
     detallesPlan->setAccessibleName(texto("Detalles del cálculo de hilos", "Thread calculation details"));
@@ -774,6 +781,8 @@ void Ventana::actualizar()
     }
     const bool faltaRuta = !lista && !continuar && ruta.isEmpty();
     principal->setEnabled(reposo && comprobado && faltantes.isEmpty() && !cpuIncompatible && !faltaRuta);
+    safeMode->setVisible(lista);
+    safeMode->setEnabled(lista && principal->isEnabled());
 
     QStringList motivos;
     if (!reposo) {
@@ -843,6 +852,7 @@ void Ventana::iniciar(const QString &operacion, const QString &ruta)
     if (!accion.isEmpty())
         return;
     accion = operacion;
+    safeLaunch = operacion == "jugar" && ruta.startsWith("f7-safe");
     resultado = -1;
     actividad = {};
     if (accion != "estado")
@@ -1003,8 +1013,8 @@ void Ventana::ofrecerConversor(const QString &operacion)
     auto *abrir = dialogo->addButton(texto("&Abrir de todos modos", "&Open anyway"), QMessageBox::DestructiveRole);
     dialogo->button(QMessageBox::Cancel)->setText(texto("Cancelar", "Cancel"));
     dialogo->setDefaultButton(reintentar);
-    connect(reintentar, &QPushButton::clicked, this, [this, operacion] { iniciar(operacion); });
-    connect(abrir, &QPushButton::clicked, this, [this] { iniciar("jugar", "sin-conversor"); });
+    connect(reintentar, &QPushButton::clicked, this, [this, operacion] { iniciar(operacion, safeLaunch ? "f7-safe" : ""); });
+    connect(abrir, &QPushButton::clicked, this, [this] { iniciar("jugar", safeLaunch ? "f7-safe-no-converter" : "sin-conversor"); });
     dialogo->open();
 }
 

@@ -7,6 +7,7 @@ Nada del juego viene en el paquete: todo sale de tu APK.
 
   payback3-up [APK]          prepara lo que falte y juega (con APK: usa ese, aunque ya hubiera otro preparado)
   payback3-up --lanzador [APK] abre la ventana para comprobar requisitos, preparar y jugar
+  payback3-up --safe-mode    play once with default settings, no F7 hooks or shader overlay
   payback3-up --version      versión del port y del juego que admite
   payback3-up --reconstruir  vuelve a recompilar el juego y a repasar la caché de texturas
   payback3-up --limpiar      muestra y borra las cachés generadas, previa confirmación
@@ -28,6 +29,7 @@ import signal
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import uuid
@@ -105,6 +107,28 @@ def f7_directory():
 PORT_TOML = os.environ.get("PB3_CONFIG") or str(f7_directory() / "port.toml")
 
 
+@contextmanager
+def f7_safe_mode():
+    """Isolate both the converter and the game. Keep the usual save location."""
+    global PORT_TOML
+    old_path = PORT_TOML
+    keys = ("PB3_CONFIG", "PB3_F7_SAFE", "PB3_F7_ASSETS")
+    saved = {key: os.environ.get(key) for key in keys}
+    with tempfile.TemporaryDirectory(prefix="pb3-safe-") as directory:
+        try:
+            PORT_TOML = str(Path(directory, "port.toml"))
+            os.environ.update(PB3_CONFIG=PORT_TOML, PB3_F7_SAFE="1")
+            os.environ.pop("PB3_F7_ASSETS", None)
+            yield
+        finally:
+            PORT_TOML = old_path
+            for key, value in saved.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+
+
 def prepare_f7_directory():
     if os.environ.get("PB3_CONFIG"):
         return  # Explicit test profiles must never import real preferences.
@@ -127,7 +151,7 @@ def prepare_f7_directory():
 
 
 PARTIDAS = os.path.join(DATOS, "partidas")
-VERSION_PORT = open(os.path.join(SHARE, "VERSION")).read().strip()
+VERSION_PORT = Path(SHARE, "VERSION").read_text(encoding="utf-8").strip()
 SO_EN_APK = "lib/arm64-v8a/libpayback3.so"
 MB = 1 << 20
 
@@ -1094,6 +1118,15 @@ def crear_port_toml(version):
 
 
 def jugar(ui, version, juego, lib):
+    import mantenimiento
+
+    if os.environ.get("PB3_F7_SAFE") != "1":
+        try:
+            snapshot = mantenimiento.auto_backup(sys.modules[__name__], ui.control)
+            if snapshot:
+                ui.info(f"[F7] Save backup created: {snapshot}")
+        except (OSError, configuracion.ErrorConfig) as error:
+            ui.info(f"[F7] Automatic backup skipped: {error}")
     salida = os.path.join(ESTADO, "registros", time.strftime("%Y%m%d-%H%M%S") + f"-{os.getpid()}")
     os.makedirs(salida)
     viejos = sorted(os.listdir(os.path.dirname(salida)))[:-5]   # se guardan los 5 últimos
@@ -1295,6 +1328,9 @@ def limpiar(ui):
 
 def main(args):
     ui = Interfaz()
+    if args == ["--safe-mode"]:
+        with f7_safe_mode():
+            return main([])
     if args[:1] in (["-h"], ["--help"], ["--ayuda"]):
         print(__doc__)
         return 0

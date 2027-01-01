@@ -5,8 +5,10 @@
 #include "radio/guest.hpp"
 #include "radio/player.hpp"
 #include <cstdio>
+#include <chrono>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <map>
 #include <mutex>
@@ -91,7 +93,12 @@ bool drop_panel() { return false; }
 void clear_context_input() {}
 uint64_t clock_ms = 100;
 uint64_t SDL_GetTicks() { return clock_ms; }
-bool SDL_RenamePath(const char* src, const char* dst) { return !std::rename(src, dst); }
+bool SDL_RenamePath(const char* src, const char* dst) {
+    std::error_code ec;
+    const auto path = [](std::string_view s) { return std::filesystem::path(std::u8string(s.begin(), s.end())); };
+    std::filesystem::rename(path(src), path(dst), ec);
+    return !ec;
+}
 std::vector<int> taps;
 void action_event(const Ev& e) {
     CHECK(e.name == "back");
@@ -276,6 +283,69 @@ void controls() {
     paused = true;
     CHECK(!event(Ev::KEY, "F7", 1) && !f7s.ui.open);
     paused = false;
+}
+void profile_controls() {
+    namespace fs = std::filesystem;
+    const auto root = fs::temp_directory_path() / ("f7-test-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    CHECK(fs::create_directory(root));
+    const auto path = (root / "port.toml").u8string();
+    g_cfg.path.assign(path.begin(), path.end());
+    f7s = {};
+    f7_init();
+    f7_begin(nullptr, FOOT, actor);
+    auto press = [](const char* name, Ev::Type type = Ev::KEY) {
+        CHECK(f7_event({type, 0, 1, 0, 0, name}));
+        CHECK(f7_event({type, 0, 0, 0, 0, name}));
+    };
+    press("F7");
+    press("F");
+    press("Home");
+    press("Return");
+    CHECK(f7s.ui.value(f7::health) == 1);
+    press("Right");
+    CHECK(f7s.ui.row == f7::profile_slot);
+    press("Down");
+    press("Return");
+    press("F"); press("A"); press("S"); press("T");
+    press("Return");
+    CHECK(f7s.profiles.valid && f7s.profiles.name == "FAST" && f7s.ui.pins.size() == 1);
+    press("Return"); press("C"); press("Escape");
+    CHECK(f7s.profiles.name == "FAST" && f7s.ui.open && !f7s.profiles.editing);
+    press("Home");
+    press("a", Ev::PAD);
+    press("y", Ev::PAD);
+    CHECK(f7s.ui.pins.empty() && f7s.ui.row == f7::count);
+    press("dpright", Ev::PAD);
+    press("x", Ev::PAD);
+    CHECK(!f7s.profiles.valid && f7s.profiles.slot == 6);
+    press("a", Ev::PAD);
+    press("Down"); press("Down");
+    f7_draw(nullptr);
+    CHECK(drawn.at(5).first == "Health" && drawn.at(5).second == "Full");
+    f7s.events = {2, clock_ms};
+    f7s.command = f7::brake;
+    press("Return");
+    CHECK(f7s.ui.value(f7::health) == 1 && f7s.ui.pins.size() == 1);
+    CHECK(f7s.profiles.undo && !f7s.events.active && f7s.command == f7::count);
+    f7_select(f7::auto_backups, 1);
+    f7s = {};
+    f7_init();
+    CHECK(f7s.ui.backup_index == 1 && f7s.ui.pins.size() == 1 && f7s.profiles.undo);
+    f7_select(f7::profile_undo, 1);
+    CHECK(f7s.ui.value(f7::health) == 2 && f7s.ui.pins.empty() && f7s.ui.backup_index == 1);
+    std::ofstream(root / "Profiles/1.f7") << "F7-PROFILE-1\nFAST\nF7-UP-3 0 2";
+    f7_select(f7::profile_load, 1);
+    CHECK(f7s.ui.value(f7::health) == 2 && !f7s.profiles.valid);
+    std::ofstream(root / "auto-backups.txt") << "3garbage";
+    f7s = {};
+    f7_init();
+    CHECK(f7s.ui.backup_index == 0);
+    f7s.safe = true;
+    CHECK(!f7_event({Ev::KEY, 0, 1, 0, 0, "F7"}) && !f7_save());
+    fs::remove_all(root);
+    f7s = {};
+    g_cfg.path.clear();
+    std::puts("F7: profile preview, save, reload, undo, corrupt data and backup policy OK");
 }
 void options() {
     f7::State s, t;
@@ -614,5 +684,6 @@ int main() {
     host::sky_and_damage();
     host::anti_ragdoll();
     host::radio_controls();
+    host::profile_controls();
     std::puts("F7: input, menu, settings, local coins, graphics, simulated actors, weather, damage, anti-ragdoll and radio OK");
 }

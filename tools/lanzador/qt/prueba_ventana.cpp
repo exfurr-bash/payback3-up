@@ -263,6 +263,32 @@ private slots:
         carpetaRegistro = url;
     }
 
+    void f7SafeLaunch()
+    {
+        qputenv("PB3_PRUEBA_MODO", "jugando");
+        QFile pasos(home->filePath("pasos"));
+        QVERIFY(pasos.open(QIODevice::WriteOnly));
+        QCOMPARE(pasos.write("1234567"), 7);
+        pasos.close();
+        Ventana ventana(comando(), {}, false);
+        ventana.show();
+        ventana.arrancar();
+        auto *safe = ventana.findChild<QPushButton *>("f7SafeMode");
+        auto *play = ventana.findChild<QPushButton *>("principal");
+        QVERIFY(safe && play);
+        QTRY_VERIFY(safe->isVisible() && safe->isEnabled());
+        const auto option = [this] {
+            QFile f(home->filePath("argumentos"));
+            return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray("pending");
+        };
+        safe->click();
+        QTRY_COMPARE(option(), QByteArray("f7-safe"));
+        QTRY_VERIFY(play->isEnabled());
+        play->click();
+        QTRY_COMPARE(option(), QByteArray());
+        QTRY_VERIFY(play->isEnabled());
+    }
+
     void cierreJuego()
     {
         qputenv("PB3_PRUEBA_MODO", "cierre-juego");

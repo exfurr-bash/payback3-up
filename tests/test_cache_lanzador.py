@@ -66,7 +66,7 @@ class CacheLanzador(unittest.TestCase):
             (share / d).mkdir(parents=True)
         for modulo in ("apk.py", "meta.py"):
             shutil.copyfile(ROOT / "tools/py" / modulo, share / "py" / modulo)
-        for modulo in ("protocolo.py", "configuracion.py"):
+        for modulo in ("protocolo.py", "configuracion.py", "mantenimiento.py"):
             shutil.copyfile(ROOT / "tools/lanzador" / modulo, share / "py" / modulo)
         (share / "VERSION").write_text("0.8.3-11\n")
         (share / "include/recomp_rt.hpp").write_text("#define SUMANDO 10\n")
@@ -177,6 +177,18 @@ extern "C" int valor_enlazado() { return SUMANDO + valor_runtime(); }
         self.assertEqual(protocolo("jugar", "sin-conversor")[0], 0)
         self.assertTrue((raiz / "abierto").exists())
         self.assertIn("sin el conversor", Path(error["registro"]).read_text())
+        # Retrying without the converter must preserve the safe-mode choice.
+        juego_falso.write_text(f'#!/bin/sh\nprintf "%s\\n" "$PB3_F7_SAFE" "$PB3_CONFIG" "$3" > "{raiz}/session"\n')
+        normal = Path(motor["PORT_TOML"])
+        with patch.dict(os.environ, PB3_F7_ASSETS="custom overlay"):
+            self.assertEqual(protocolo("jugar", "f7-safe-no-converter")[0], 0)
+            flag, profile, assets = (raiz / "session").read_text().splitlines()
+            self.assertEqual(flag, "1")
+            self.assertNotEqual(Path(profile), normal)
+            self.assertFalse(Path(profile).exists())
+            self.assertEqual(Path(assets), juego / "assets")
+            self.assertEqual(protocolo("jugar", "sin-conversor")[0], 0)
+            self.assertEqual((raiz / "session").read_text().splitlines(), ["", str(normal), "custom overlay"])
 
 
     def test_conversor(self):

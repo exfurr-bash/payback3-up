@@ -2,6 +2,7 @@
 #include "f7_menu.hpp"
 #include <cassert>
 #include <cstdio>
+#include <sstream>
 
 int main() {
     using namespace host::f7;
@@ -61,5 +62,44 @@ int main() {
     assert(s.row == weather);
     assert(menu_lines(s, true, {1, 1000}, 90500, "").at(7).second == "1 s");
     assert(navigate(s, "b") == Navigation::close);
+    assert(navigate(s, "Home") == Navigation::none && s.row == count);
+    assert(navigate(s, "Return") == Navigation::none && navigate(s, "x") == Navigation::none);
+    navigate(s, "dpdown");
+    assert(!s.toggle_pin() && s.rows() == 0);
+    navigate(s, "dpleft");
+    assert(s.row == weather && navigate(s, "y") == Navigation::pin && s.toggle_pin());
+    navigate(s, "Left");
+    assert(s.row == radio_source && navigate(s, "F") == Navigation::pin && s.toggle_pin());
+    navigate(s, "rightstick");
+    assert(s.row == weather && s.rows() == 2);
+    navigate(s, "dpup");
+    assert(s.row == radio_source && navigate(s, "x") == Navigation::previous);
+    std::stringstream saved;
+    s.save(saved);
+    State restored;
+    assert(restored.load(saved) && restored.pins == s.pins);
+    assert(s.toggle_pin() && s.row == weather);
+    assert(s.toggle_pin() && s.row == count);
+    s.next_page(-favorites_page);
+    for (size_t i = 0; i < max_pins; ++i) {
+        assert(s.toggle_pin());
+        s.next_row(1);
+    }
+    assert(!s.toggle_pin() && s.pins.size() == max_pins);
+    std::ostringstream plain;
+    State{}.save(plain);
+    for (auto invalid : {"F7-PINS-1 1 -1", "F7-PINS-1 2 1 1", "F7-PINS-1 9", "F7-PINS-1 1 999", "junk"}) {
+        std::istringstream in(plain.str() + invalid);
+        assert(!s.load(in) && s.pins.size() == max_pins && s.value(language));
+    }
+    Profiles p;
+    p.edit();
+    p.type("dpup");
+    p.type("dpright");
+    p.type("Z");
+    p.type("x");
+    assert(p.chosen_name() == "B" && p.type("a") == Profiles::commit);
+    assert(p.type("Escape") == Profiles::cancel);
+    std::puts("F7: pin limits, empty pages, saved favorites and profile naming OK");
     std::puts("F7 menu: standalone input, HUD, radio and missing service OK");
 }

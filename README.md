@@ -16,6 +16,8 @@ For contributors, [the F7 integration notes](docs/F7-MOD-API.md) explain the cur
 
 ### Personal files
 
+Open **Profiles** to save and preview six F7 setups. Press **F / Y** to pin a favorite and **Home / R3** to see the list. **Preferences → Auto backups** can keep 3, 5 or 10 verified save copies. **Safe mode** in the launcher or `./payback3-up --safe-mode` uses temporary settings for one session. [Read the guide](docs/F7.md#profiles-favorites-and-backups) for controls, restore steps and file locations.
+
 The F7 launcher keeps your custom files in **`F7/` beside the launcher**. Add songs to `F7/Radio/`. Your controls and audio choices live in `F7/port.toml`, menu preferences in `F7/port.toml.f7` and optional lighting profiles in `F7/Shaders/`. The radio index and playback positions stay in the same F7 folder. Git ignores this directory.
 
 On first launch, existing settings are copied from the previous profile. If you used the earlier home-folder playlist, move those tracks into `F7/Radio/`. A system-wide Linux installation uses `$XDG_DATA_HOME/payback3/juego/F7/` (normally `~/.local/share/payback3/juego/F7/`) so personal files stay in the writable game directory.

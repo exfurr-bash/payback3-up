@@ -130,5 +130,7 @@ private:
     QPushButton *comprobar;
     QPushButton *verRegistro;
     QPushButton *detener;
+    QPushButton *safeMode;
+    bool safeLaunch = false;
     QPushButton *principal;
 };

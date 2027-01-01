@@ -288,6 +288,9 @@ GESTION_LOCAL = (*MANTENIMIENTO, *ACCESOS, "adb-importar", "adb-instalar")
 
 
 def ejecutar(motor, ui, accion, ruta, pedido):
+    if accion == "jugar" and ruta in ("f7-safe", "f7-safe-no-converter"):
+        with motor.f7_safe_mode():
+            return ejecutar(motor, ui, accion, "sin-conversor" if ruta == "f7-safe-no-converter" else None, pedido)
     if accion in ("config-leer", "config-guardar", "preparar", "jugar", "estado"):
         motor.prepare_f7_directory()
     if accion in ("config-leer", "config-guardar"):
@@ -409,7 +412,8 @@ def iniciar(motor, accion, ruta):
 def main(motor, args):
     acciones = ("estado", "requisitos", "preparar", "jugar", "config-leer", "config-guardar",
                 "radio-analizar", *GESTION_LOCAL)
-    if not args or args[0] not in acciones or len(args) > (2 if args[0] in ("preparar", "requisitos") or args[1:] == ["sin-conversor"] and args[0] == "jugar" else 1):
+    game_option = len(args) == 2 and args[0] == "jugar" and args[1] in ("sin-conversor", "f7-safe", "f7-safe-no-converter")
+    if not args or args[0] not in acciones or len(args) > (2 if args[0] in ("preparar", "requisitos") or game_option else 1):
         emitir("error", detalle="Operación desconocida del lanzador.", registro=None)
         emitir("fin", codigo=2, **estado(motor))
         return 2

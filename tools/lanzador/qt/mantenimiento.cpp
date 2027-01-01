@@ -220,7 +220,8 @@ void Mantenimiento::finalizar(Motor::Salida salida, const QString &detalle)
             const auto fecha = QDateTime::fromString(ficha.value("fecha").toString(), Qt::ISODate);
             const auto id = ficha.value("id").toString();
             if (fecha.isValid() && !id.isEmpty())
-                versiones->addItem(locale().toString(fecha.toLocalTime(), "yyyy-MM-dd HH:mm:ss"), id);
+                versiones->addItem((id.startsWith("auto-") ? QStringLiteral("Auto · ") : QString()) +
+                                   locale().toString(fecha.toLocalTime(), "yyyy-MM-dd HH:mm:ss"), id);
         }
         versiones->setCurrentIndex(-1);
         if (versiones->count() == 0)

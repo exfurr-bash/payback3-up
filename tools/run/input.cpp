@@ -14,6 +14,7 @@
 // una línea por evento, "segundos evento argumentos", con el tiempo desde el primer frame o desde el
 // último "espera" cumplido. Formato en docs/GUION.md.
 #include <fcntl.h>
+#include <filesystem>
 #include <fstream>
 #include "f7_menu.hpp"
 #include <sys/stat.h>
@@ -1551,7 +1552,7 @@ void input_init(const Config& cfg, SDL_Window* win, const std::string& out) {
     keyboard_methods();
 // El enganche en curso sale en atasco.txt.
 #define HOOK(name, f) hook_##name = [](rt::Ctx* c) -> bool { rt::WatchHost watch("enganche " #name); return (f)(c); }
-#define F7_HOOK(name, ...) HOOK(name, (__VA_ARGS__));
+#define F7_HOOK(name, ...) if (!f7s.safe) { HOOK(name, (__VA_ARGS__)); }
 #include "f7_bindings.inc"
 #undef F7_HOOK
     HOOK(ctl_begin, ctl_begin), HOOK(ctl_look, ctl_look), HOOK(ctl_camera, ctl_camera), HOOK(ctl_walk, ctl_walk);
